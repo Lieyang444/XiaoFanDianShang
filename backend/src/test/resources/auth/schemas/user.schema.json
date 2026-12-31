@@ -3,7 +3,7 @@
   "title": "UserResponse",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "username", "nickname", "email", "role", "status", "createdAt"],
+  "required": ["id", "username", "nickname", "email", "role", "status", "createdAt", "avatarUrl", "phone"],
   "properties": {
     "id": { "type": "integer" },
     "username": { "type": "string" },
@@ -11,6 +11,8 @@
     "email": { "type": ["string", "null"] },
     "role": { "type": "string", "enum": ["USER", "MERCHANT", "ADMIN"] },
     "status": { "type": "string", "enum": ["active", "locked", "deleted", "email_unverified"] },
-    "createdAt": { "type": "string" }
+    "createdAt": { "type": "string" },
+    "avatarUrl": { "type": ["string", "null"] },
+    "phone": { "type": ["string", "null"] }
   }
 }

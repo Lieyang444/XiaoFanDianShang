@@ -148,7 +148,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (!HttpMethod.GET.matches(method)) {
             return false;
         }
-        return path.startsWith("/api/products") || path.startsWith("/api/categories");
+        return path.startsWith("/api/products") || path.startsWith("/api/categories")
+                || path.startsWith("/api/files/avatars");
     }
 
     private void authenticate(HttpServletRequest request, User user) {

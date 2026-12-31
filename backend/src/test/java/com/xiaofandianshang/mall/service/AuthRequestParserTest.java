@@ -41,9 +41,15 @@ class AuthRequestParserTest {
 
     @Test
     void parsesWechatLoginAndValidates() {
-        WechatLoginRequest ok = parser.parseWechatLogin(jsonRequest("{\"code\":\"abc\",\"nickname\":\"小明\"}"));
+        WechatLoginRequest ok = parser.parseWechatLogin(jsonRequest(
+                "{\"code\":\"abc\",\"nickname\":\"小明\",\"avatarUrl\":\"https://example.com/a.png\"}"));
         assertEquals("abc", ok.code());
         assertEquals("小明", ok.nickname());
+        assertEquals("https://example.com/a.png", ok.avatarUrl());
+
+        WechatLoginRequest relative = parser.parseWechatLogin(jsonRequest(
+                "{\"code\":\"abc\",\"avatarUrl\":\"/api/files/avatars/550e8400-e29b-41d4-a716-446655440000.png\"}"));
+        assertEquals("/api/files/avatars/550e8400-e29b-41d4-a716-446655440000.png", relative.avatarUrl());
 
         BusinessException missing = assertThrows(BusinessException.class,
                 () -> parser.parseWechatLogin(jsonRequest("{}")));
@@ -52,6 +58,10 @@ class AuthRequestParserTest {
         BusinessException unknown = assertThrows(BusinessException.class,
                 () -> parser.parseWechatLogin(jsonRequest("{\"code\":\"abc\",\"openid\":\"x\"}")));
         assertTrue(unknown.getFieldErrors().containsKey("openid"));
+
+        BusinessException badAvatar = assertThrows(BusinessException.class,
+                () -> parser.parseWechatLogin(jsonRequest("{\"code\":\"abc\",\"avatarUrl\":\"javascript:alert(1)\"}")));
+        assertTrue(badAvatar.getFieldErrors().containsKey("avatarUrl"));
     }
 
     @Test
@@ -62,6 +72,34 @@ class AuthRequestParserTest {
         BusinessException bad = assertThrows(BusinessException.class,
                 () -> parser.parseUpdateProfile(jsonRequest("{\"nickname\":\"\"}")));
         assertTrue(bad.getFieldErrors().containsKey("nickname"));
+
+        var clearAvatar = parser.parseUpdateProfile(jsonRequest("{\"avatarUrl\":null}"));
+        assertTrue(clearAvatar.avatarUrlProvided());
+        org.junit.jupiter.api.Assertions.assertNull(clearAvatar.avatarUrl());
+
+        var clearAvatarEmpty = parser.parseUpdateProfile(jsonRequest("{\"avatarUrl\":\"\"}"));
+        assertTrue(clearAvatarEmpty.avatarUrlProvided());
+        org.junit.jupiter.api.Assertions.assertNull(clearAvatarEmpty.avatarUrl());
+
+        var phoneOnly = parser.parseUpdateProfile(jsonRequest("{\"phone\":\" 13912345678 \"}"));
+        assertEquals("13912345678", phoneOnly.phone());
+        org.junit.jupiter.api.Assertions.assertNull(phoneOnly.nickname());
+
+        BusinessException badPhone = assertThrows(BusinessException.class,
+                () -> parser.parseUpdateProfile(jsonRequest("{\"phone\":\"12345\"}")));
+        assertTrue(badPhone.getFieldErrors().containsKey("phone"));
+
+        BusinessException badAvatar = assertThrows(BusinessException.class,
+                () -> parser.parseUpdateProfile(jsonRequest("{\"avatarUrl\":\"data:image/png;base64,AA\"}")));
+        assertTrue(badAvatar.getFieldErrors().containsKey("avatarUrl"));
+
+        BusinessException empty = assertThrows(BusinessException.class,
+                () -> parser.parseUpdateProfile(jsonRequest("{}")));
+        assertTrue(empty.getFieldErrors().containsKey("_request"));
+
+        BusinessException unknown = assertThrows(BusinessException.class,
+                () -> parser.parseUpdateProfile(jsonRequest("{\"email\":\"x@example.com\"}")));
+        assertTrue(unknown.getFieldErrors().containsKey("email"));
 
         assertEquals("locked", parser.parseAdminUserStatus(jsonRequest("{\"status\":\"locked\"}")));
         BusinessException deleted = assertThrows(BusinessException.class,

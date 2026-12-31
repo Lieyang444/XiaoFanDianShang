@@ -102,6 +102,7 @@ public class AdminService {
 
     private AdminUserResponse toUserResponse(User user) {
         return new AdminUserResponse(user.getId(), user.getUsername(), user.getNickname(),
-                user.getEmail(), user.getRole(), user.getStatus(), user.getCreatedAt());
+                user.getEmail(), user.getRole(), user.getStatus(), user.getCreatedAt(),
+                user.getAvatarUrl(), PhoneUtils.maskPhone(user.getPhone()));
     }
 }

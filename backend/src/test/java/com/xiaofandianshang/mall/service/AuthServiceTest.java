@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -121,7 +122,7 @@ class AuthServiceTest {
             return 1;
         });
 
-        var response = service.wechatLogin(new WechatLoginRequest("code-1", "小明"));
+        var response = service.wechatLogin(new WechatLoginRequest("code-1", "小明", "https://example.com/a.png"));
 
         assertNotNull(response.token());
         assertEquals("BUYER", response.user().role());
@@ -129,32 +130,148 @@ class AuthServiceTest {
         verify(userMapper).insert(captor.capture());
         assertEquals("BUYER", captor.getValue().getRole());
         assertEquals("小明", captor.getValue().getNickname());
+        assertEquals("https://example.com/a.png", captor.getValue().getAvatarUrl());
         assertEquals(UserStatus.ACTIVE, captor.getValue().getStatus());
 
-        var second = service.wechatLogin(new WechatLoginRequest("code-1", null));
+        var second = service.wechatLogin(new WechatLoginRequest("code-1", null, null));
         assertEquals(10L, second.user().id());
+        verify(userMapper, never()).updateNickname(any(), anyString());
+        verify(userMapper, never()).updateAvatar(any(), anyString());
+    }
+
+    @Test
+    void wechatLoginUpdatesProfileForExistingUserWhenProvided() {
+        User existing = user(10L, "wx_x", "BUYER", UserStatus.ACTIVE);
+        User updated = User.builder().id(10L).username("wx_x").nickname("新昵称").role("BUYER")
+                .status(UserStatus.ACTIVE).avatarUrl("/api/files/avatars/a.png").phone("13912345678").build();
+        when(userMapper.findByOpenid(any())).thenReturn(existing);
+        when(userMapper.findById(10L)).thenReturn(updated);
+
+        var response = service.wechatLogin(new WechatLoginRequest("code-1", "新昵称", "/api/files/avatars/a.png"));
+
+        verify(userMapper).updateNickname(10L, "新昵称");
+        verify(userMapper).updateAvatar(10L, "/api/files/avatars/a.png");
+        assertEquals("新昵称", response.user().nickname());
+        assertEquals("/api/files/avatars/a.png", response.user().avatarUrl());
+        assertEquals("139****5678", response.user().phone());
     }
 
     @Test
     void wechatLoginLockedAndDeletedRejected() {
         when(userMapper.findByOpenid(any())).thenReturn(user(3L, "wx_l", "BUYER", UserStatus.LOCKED));
         BusinessException locked = assertThrows(BusinessException.class,
-                () -> service.wechatLogin(new WechatLoginRequest("code", null)));
+                () -> service.wechatLogin(new WechatLoginRequest("code", null, null)));
         assertEquals(423, locked.getStatus().value());
 
         when(userMapper.findByOpenid(any())).thenReturn(user(4L, "wx_d", "BUYER", UserStatus.DELETED));
         BusinessException deleted = assertThrows(BusinessException.class,
-                () -> service.wechatLogin(new WechatLoginRequest("code", null)));
+                () -> service.wechatLogin(new WechatLoginRequest("code", null, null)));
         assertEquals(401, deleted.getStatus().value());
         assertEquals("ACCOUNT_DELETED", deleted.getCode());
+        verify(userMapper, never()).updateNickname(any(), anyString());
+    }
+
+    @Test
+    void wechatLoginReusesRacedUserOnDuplicateKey() {
+        User raced = User.builder().id(11L).username("wx_raced").nickname("微信用户").role("BUYER")
+                .status(UserStatus.ACTIVE).openid("mock_openid").build();
+        when(userMapper.findByOpenid(any())).thenReturn(null, raced);
+        when(userMapper.insert(any(User.class))).thenThrow(new org.springframework.dao.DuplicateKeyException("dup"));
+
+        var response = service.wechatLogin(new WechatLoginRequest("code-race", null, null));
+        assertEquals(11L, response.user().id());
+    }
+
+    @Test
+    void wechatLoginReturnsBadGatewayWhenWechatReturnsErrCode() {
+        wechatProperties.setMock(false);
+        wechatProperties.setAppid("app");
+        wechatProperties.setSecret("secret");
+        AuthService failing = new AuthService(userMapper, passwordEncoder, jwtTokenProvider, wechatProperties,
+                new ObjectMapper(), Clock.systemUTC()) {
+            @Override
+            protected String requestWechatSession(String appid, String secret, String code) {
+                return "{\"errcode\":40029,\"errmsg\":\"invalid code\"}";
+            }
+        };
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> failing.wechatLogin(new WechatLoginRequest("bad-code", null, null)));
+        assertEquals(502, ex.getStatus().value());
+        assertEquals("WECHAT_LOGIN_FAILED", ex.getCode());
+        verify(userMapper, never()).insert(any());
+    }
+
+    @Test
+    void wechatLoginReturnsBadGatewayWhenWechatUnreachable() {
+        wechatProperties.setMock(false);
+        wechatProperties.setAppid("app");
+        wechatProperties.setSecret("secret");
+        AuthService failing = new AuthService(userMapper, passwordEncoder, jwtTokenProvider, wechatProperties,
+                new ObjectMapper(), Clock.systemUTC()) {
+            @Override
+            protected String requestWechatSession(String appid, String secret, String code) throws Exception {
+                throw new java.io.IOException("network down");
+            }
+        };
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> failing.wechatLogin(new WechatLoginRequest("bad-code", null, null)));
+        assertEquals(502, ex.getStatus().value());
+        assertEquals("WECHAT_LOGIN_FAILED", ex.getCode());
+        verify(userMapper, never()).insert(any());
     }
 
     @Test
     void updateProfileValidatesNickname() {
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> service.updateProfile(1L, new UpdateProfileRequest("   ")));
+                () -> service.updateProfile(1L, new UpdateProfileRequest("   ", null, null)));
         assertEquals(400, ex.getStatus().value());
         assertEquals("nickname", ex.getFieldErrors().keySet().iterator().next());
+    }
+
+    @Test
+    void updateProfileRejectsEmptyPayloadAndInvalidFields() {
+        BusinessException empty = assertThrows(BusinessException.class,
+                () -> service.updateProfile(1L, new UpdateProfileRequest(null, null, null)));
+        assertEquals(400, empty.getStatus().value());
+        assertEquals("_request", empty.getFieldErrors().keySet().iterator().next());
+
+        BusinessException badAvatar = assertThrows(BusinessException.class,
+                () -> service.updateProfile(1L, new UpdateProfileRequest(null, "javascript:alert(1)", null)));
+        assertEquals("avatarUrl", badAvatar.getFieldErrors().keySet().iterator().next());
+
+        BusinessException badPhone = assertThrows(BusinessException.class,
+                () -> service.updateProfile(1L, new UpdateProfileRequest(null, null, "12345")));
+        assertEquals("phone", badPhone.getFieldErrors().keySet().iterator().next());
+    }
+
+    @Test
+    void updateProfileUpdatesProvidedFieldsAndReturnsMaskedPhone() {
+        User existing = user(1L, "wx_a", "BUYER", UserStatus.ACTIVE);
+        User updated = User.builder().id(1L).username("wx_a").nickname("新昵称").role("BUYER")
+                .status(UserStatus.ACTIVE).avatarUrl(null).phone("13912345678").build();
+        when(userMapper.findById(1L)).thenReturn(existing, updated);
+
+        var response = service.updateProfile(1L, new UpdateProfileRequest(" 新昵称 ", null, "13912345678"));
+
+        verify(userMapper).updateNickname(1L, "新昵称");
+        verify(userMapper).updatePhone(1L, "13912345678");
+        verify(userMapper, never()).updateAvatar(any(), any());
+        assertEquals("139****5678", response.phone());
+        assertEquals("新昵称", response.nickname());
+    }
+
+    @Test
+    void updateProfileClearsAvatarWhenExplicitlyProvided() {
+        User existing = user(1L, "wx_a", "BUYER", UserStatus.ACTIVE);
+        existing.setAvatarUrl("/api/files/avatars/old.png");
+        when(userMapper.findById(1L)).thenReturn(existing);
+
+        service.updateProfile(1L, new UpdateProfileRequest(null, null, null, true));
+
+        verify(userMapper).updateAvatar(1L, null);
+        verify(userMapper, never()).updateNickname(any(), anyString());
     }
 
     @Test

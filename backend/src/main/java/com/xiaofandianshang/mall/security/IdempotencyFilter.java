@@ -88,7 +88,10 @@ public class IdempotencyFilter {
             return;
         }
 
-        byte[] requestBody = readBody(request);
+        boolean multipart = isMultipart(request);
+        byte[] requestBody = multipart
+                ? multipartFingerprintData(request)
+                : readBody(request);
         String routeKey = path;
         String actorType = "ADMIN".equals(principal.getRole()) ? "ADMIN" : "BUYER";
         Long actorId = principal.getId();
@@ -143,10 +146,10 @@ public class IdempotencyFilter {
             return;
         }
 
-        CachedBodyRequest cachedRequest = new CachedBodyRequest(request, requestBody);
+        HttpServletRequest chainRequest = multipart ? request : new CachedBodyRequest(request, requestBody);
         CachedBodyResponse cachedResponse = new CachedBodyResponse(response);
         try {
-            chain.doFilter(cachedRequest, cachedResponse);
+            chain.doFilter(chainRequest, cachedResponse);
         } catch (IOException | ServletException | RuntimeException ex) {
             recordMapper.deleteById(recordId);
             throw ex;
@@ -198,6 +201,20 @@ public class IdempotencyFilter {
         response.flushBuffer();
     }
 
+    private boolean isMultipart(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        return contentType != null && contentType.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/");
+    }
+
+    /**
+     * multipart 请求不能提前消费输入流（否则容器无法解析文件部分），
+     * 以长度与 Content-Type 参与指纹，并原样透传请求给下游解析。
+     */
+    private byte[] multipartFingerprintData(HttpServletRequest request) {
+        String seed = "multipart:" + request.getContentLengthLong() + ":" + request.getContentType();
+        return seed.getBytes(StandardCharsets.UTF_8);
+    }
+
     private byte[] readBody(HttpServletRequest request) throws IOException {
         try (InputStream in = request.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -205,7 +222,7 @@ public class IdempotencyFilter {
             int read;
             while ((read = in.read(buffer)) != -1) {
                 out.write(buffer, 0, read);
-                if (out.size() > 2 * 1024 * 1024) {
+                if (out.size() > 4 * 1024 * 1024) {
                     break;
                 }
             }

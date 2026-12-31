@@ -10,6 +10,7 @@ import com.xiaofandianshang.mall.repository.OrderMapper;
 import com.xiaofandianshang.mall.repository.ProductMapper;
 import com.xiaofandianshang.mall.repository.ReviewMapper;
 import com.xiaofandianshang.mall.repository.UserAddressMapper;
+import com.xiaofandianshang.mall.repository.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -41,7 +42,9 @@ class OrderServiceTest {
     private ProductMapper productMapper;
     private UserAddressMapper addressMapper;
     private ReviewMapper reviewMapper;
+    private UserMapper userMapper;
     private OrderService service;
+    private static final String PHONE = "13912345678";
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-31T05:45:00Z"), ZoneId.of("Asia/Shanghai"));
 
     @BeforeEach
@@ -51,7 +54,8 @@ class OrderServiceTest {
         productMapper = mock(ProductMapper.class);
         addressMapper = mock(UserAddressMapper.class);
         reviewMapper = mock(ReviewMapper.class);
-        service = new OrderService(orderMapper, orderItemMapper, productMapper, addressMapper, reviewMapper, clock);
+        userMapper = mock(UserMapper.class);
+        service = new OrderService(orderMapper, orderItemMapper, productMapper, addressMapper, reviewMapper, userMapper, clock);
     }
 
     private UserAddress address() {
@@ -89,7 +93,7 @@ class OrderServiceTest {
         when(orderMapper.findByOrderNoAndUser(anyString(), eq(1L))).thenAnswer(inv -> saved.get());
         when(orderItemMapper.findByOrderId(100L)).thenReturn(List.of(item()));
 
-        var response = service.create(1L, new OrderCreateRequest(5L, 7L, 2));
+        var response = service.create(1L, new OrderCreateRequest(5L, 7L, 2, PHONE));
 
         ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
         verify(orderMapper).insert(orderCaptor.capture());
@@ -100,6 +104,8 @@ class OrderServiceTest {
         verify(orderItemMapper).insert(itemCaptor.capture());
         assertEquals(7900L, itemCaptor.getValue().getPriceCents());
         assertEquals(2, itemCaptor.getValue().getQuantity());
+        assertEquals(PHONE, orderCaptor.getValue().getReceiverPhone());
+        verify(userMapper).updatePhone(1L, PHONE);
         assertEquals(15800L, response.totalAmountCents());
         assertEquals("PENDING_PAY", response.status());
         assertEquals(1, response.items().size());
@@ -108,7 +114,7 @@ class OrderServiceTest {
     @Test
     void createRejectsInvalidQuantityAndStock() {
         BusinessException badQuantity = assertThrows(BusinessException.class,
-                () -> service.create(1L, new OrderCreateRequest(5L, 7L, 0)));
+                () -> service.create(1L, new OrderCreateRequest(5L, 7L, 0, PHONE)));
         assertEquals(400, badQuantity.getStatus().value());
         assertTrue(badQuantity.getFieldErrors().containsKey("quantity"));
         verify(orderMapper, never()).insert(any());
@@ -116,9 +122,46 @@ class OrderServiceTest {
         when(addressMapper.findByIdAndUser(5L, 1L)).thenReturn(address());
         when(productMapper.findById(7L)).thenReturn(product(7900L, 1));
         BusinessException stock = assertThrows(BusinessException.class,
-                () -> service.create(1L, new OrderCreateRequest(5L, 7L, 2)));
+                () -> service.create(1L, new OrderCreateRequest(5L, 7L, 2, PHONE)));
         assertEquals(400, stock.getStatus().value());
         assertTrue(stock.getFieldErrors().containsKey("quantity"));
+    }
+
+    @Test
+    void createRejectsMissingOrInvalidContactPhoneWithoutSideEffects() {
+        for (String bad : new String[]{null, "", "   ", "1391234567", "12912345678", "139 1234 5678", "1391234567a"}) {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> service.create(1L, new OrderCreateRequest(5L, 7L, 1, bad)));
+            assertEquals(400, ex.getStatus().value());
+            assertEquals("INVALID_REQUEST", ex.getCode());
+            assertTrue(ex.getFieldErrors().containsKey("contactPhone"));
+        }
+        verify(productMapper, never()).decreaseStock(anyLong(), anyInt());
+        verify(orderMapper, never()).insert(any());
+        verify(userMapper, never()).updatePhone(anyLong(), anyString());
+    }
+
+    @Test
+    void adminOrderListAndShipMaskReceiverPhoneWhileBuyerKeepsFullPhone() {
+        Order order = Order.builder().id(100L).orderNo("ORD1").userId(1L).username("wx_a")
+                .totalAmountCents(7900L).status("PAID").receiverName("张三").receiverPhone(PHONE)
+                .createdAt(LocalDateTime.now(clock)).build();
+        OrderItem item = OrderItem.builder().id(501L).orderId(100L).productId(7L).productName("机械键盘")
+                .imageUrl("img").priceCents(7900L).quantity(1).build();
+        when(orderMapper.findAll(null)).thenReturn(List.of(order));
+        when(orderItemMapper.findByOrderIds(List.of(100L))).thenReturn(List.of(item));
+        when(reviewMapper.findReviewedOrderItemIds(List.of(501L))).thenReturn(List.of());
+
+        var adminList = service.adminList(null);
+        assertEquals("139****5678", adminList.get(0).receiverPhone());
+
+        when(orderMapper.findByOrderNo("ORD1")).thenReturn(order);
+        when(orderMapper.markShipped(eq("ORD1"), any())).thenReturn(1);
+        when(orderMapper.findByOrderNoAndUser("ORD1", 1L)).thenReturn(order);
+        when(orderItemMapper.findByOrderId(100L)).thenReturn(List.of(item));
+        assertEquals("139****5678", service.shipOrder("ORD1").receiverPhone());
+
+        assertEquals(PHONE, service.getByOrderNo(1L, "ORD1").receiverPhone());
     }
 
     @Test
@@ -160,7 +203,7 @@ class OrderServiceTest {
 
     @Test
     void shipOnlyFromPaidAndConfirmOnlyFromShipped() {
-        when(orderMapper.findByOrderNo("ORD1")).thenReturn(order("ORD1", "PAID"));
+        when(orderMapper.findByOrderNo("ORD1")).thenReturn(order("ORD1", "PAID"), order("ORD1", "SHIPPED"));
         when(orderMapper.markShipped(eq("ORD1"), any())).thenReturn(1);
         when(orderMapper.findByOrderNoAndUser("ORD1", 1L)).thenReturn(order("ORD1", "SHIPPED"));
         when(orderItemMapper.findByOrderId(100L)).thenReturn(List.of());

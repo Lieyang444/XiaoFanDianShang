@@ -86,7 +86,7 @@ public class AuthRequestParser {
     public WechatLoginRequest parseWechatLogin(HttpServletRequest request) {
         ObjectNode body = readObject(request);
         Map<String, String> errors = new LinkedHashMap<>();
-        Set<String> allowed = Set.of("code", "nickname");
+        Set<String> allowed = Set.of("code", "nickname", "avatarUrl");
 
         String code = null;
         JsonNode codeNode = body.get("code");
@@ -118,35 +118,97 @@ public class AuthRequestParser {
             }
         }
 
-        collectUnknownFields(body, allowed, errors);
-        throwIfErrors(errors);
-        return new WechatLoginRequest(code, nickname);
-    }
-
-    public UpdateProfileRequest parseUpdateProfile(HttpServletRequest request) {
-        ObjectNode body = readObject(request);
-        Map<String, String> errors = new LinkedHashMap<>();
-        Set<String> allowed = Set.of("nickname");
-
-        String nickname = null;
-        JsonNode nicknameNode = body.get("nickname");
-        if (nicknameNode == null || nicknameNode.isNull()) {
-            putError(errors, "nickname", "昵称不能为空");
-        } else if (!nicknameNode.isTextual()) {
-            putError(errors, "nickname", "昵称必须为字符串");
-        } else {
-            String stripped = nicknameNode.textValue().strip();
-            int length = stripped.codePointCount(0, stripped.length());
-            if (length < 1 || length > 32) {
-                putError(errors, "nickname", "昵称长度需为 1-32 个字符");
+        String avatarUrl = null;
+        JsonNode avatarNode = body.get("avatarUrl");
+        if (avatarNode != null && !avatarNode.isNull()) {
+            if (!avatarNode.isTextual()) {
+                putError(errors, "avatarUrl", "头像地址必须为字符串");
             } else {
-                nickname = stripped;
+                String stripped = avatarNode.textValue().strip();
+                if (!stripped.isEmpty()) {
+                    if (!AuthService.isValidAvatarUrl(stripped)) {
+                        putError(errors, "avatarUrl", "头像地址格式不正确");
+                    } else {
+                        avatarUrl = stripped;
+                    }
+                }
             }
         }
 
         collectUnknownFields(body, allowed, errors);
         throwIfErrors(errors);
-        return new UpdateProfileRequest(nickname);
+        return new WechatLoginRequest(code, nickname, avatarUrl);
+    }
+
+    public UpdateProfileRequest parseUpdateProfile(HttpServletRequest request) {
+        ObjectNode body = readObject(request);
+        Map<String, String> errors = new LinkedHashMap<>();
+        Set<String> allowed = Set.of("nickname", "avatarUrl", "phone");
+
+        boolean nicknameProvided = body.has("nickname");
+        boolean avatarProvided = body.has("avatarUrl");
+        boolean phoneProvided = body.has("phone");
+        if (!nicknameProvided && !avatarProvided && !phoneProvided) {
+            putError(errors, "_request", "至少提供一个可更新字段");
+        }
+
+        String nickname = null;
+        if (nicknameProvided) {
+            JsonNode nicknameNode = body.get("nickname");
+            if (nicknameNode == null || nicknameNode.isNull()) {
+                putError(errors, "nickname", "昵称不能为空");
+            } else if (!nicknameNode.isTextual()) {
+                putError(errors, "nickname", "昵称必须为字符串");
+            } else {
+                String stripped = nicknameNode.textValue().strip();
+                int length = stripped.codePointCount(0, stripped.length());
+                if (length < 1 || length > 32) {
+                    putError(errors, "nickname", "昵称长度需为 1-32 个字符");
+                } else {
+                    nickname = stripped;
+                }
+            }
+        }
+
+        String avatarUrl = null;
+        if (avatarProvided) {
+            JsonNode avatarNode = body.get("avatarUrl");
+            if (avatarNode == null || avatarNode.isNull()) {
+                avatarUrl = null;
+            } else if (!avatarNode.isTextual()) {
+                putError(errors, "avatarUrl", "头像地址必须为字符串或 null");
+            } else {
+                String stripped = avatarNode.textValue().strip();
+                if (stripped.isEmpty()) {
+                    avatarUrl = null;
+                } else if (!AuthService.isValidAvatarUrl(stripped)) {
+                    putError(errors, "avatarUrl", "头像地址格式不正确");
+                } else {
+                    avatarUrl = stripped;
+                }
+            }
+        }
+
+        String phone = null;
+        if (phoneProvided) {
+            JsonNode phoneNode = body.get("phone");
+            if (phoneNode == null || phoneNode.isNull()) {
+                putError(errors, "phone", "手机号不能为空");
+            } else if (!phoneNode.isTextual()) {
+                putError(errors, "phone", "手机号必须为字符串");
+            } else {
+                String normalized = PhoneUtils.normalize(phoneNode.textValue());
+                if (normalized == null) {
+                    putError(errors, "phone", "请输入正确的 11 位手机号");
+                } else {
+                    phone = normalized;
+                }
+            }
+        }
+
+        collectUnknownFields(body, allowed, errors);
+        throwIfErrors(errors);
+        return new UpdateProfileRequest(nickname, avatarUrl, phone, avatarProvided);
     }
 
     public String parseAdminUserStatus(HttpServletRequest request) {

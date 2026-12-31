@@ -12,6 +12,7 @@ import com.xiaofandianshang.mall.repository.OrderMapper;
 import com.xiaofandianshang.mall.repository.ProductMapper;
 import com.xiaofandianshang.mall.repository.ReviewMapper;
 import com.xiaofandianshang.mall.repository.UserAddressMapper;
+import com.xiaofandianshang.mall.repository.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -54,10 +55,11 @@ public class OrderService {
     private final ProductMapper productMapper;
     private final UserAddressMapper addressMapper;
     private final ReviewMapper reviewMapper;
+    private final UserMapper userMapper;
     private final Clock clock;
 
     /**
-     * 单笔订单仅含 1 个商品：直接购买 { addressId, productId, quantity }，金额以分计算。
+     * 单笔订单仅含 1 个商品：直接购买 { addressId, productId, quantity, contactPhone }，金额以分计算。
      */
     @Transactional
     public OrderResponse create(Long userId, OrderCreateRequest request) {
@@ -70,6 +72,10 @@ public class OrderService {
         }
         if (request.quantity() == null || request.quantity() < MIN_QUANTITY || request.quantity() > MAX_QUANTITY) {
             errors.put("quantity", "购买数量需为 " + MIN_QUANTITY + "-" + MAX_QUANTITY + " 的整数");
+        }
+        String contactPhone = PhoneUtils.normalize(request.contactPhone());
+        if (contactPhone == null) {
+            errors.put("contactPhone", "请输入正确的 11 位手机号");
         }
         if (!errors.isEmpty()) {
             throw BusinessException.withFields(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "请求参数校验失败", errors);
@@ -99,6 +105,7 @@ public class OrderService {
             errors.put("quantity", "库存不足");
             throw BusinessException.withFields(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "请求参数校验失败", errors);
         }
+        userMapper.updatePhone(userId, contactPhone);
 
         LocalDateTime now = LocalDateTime.now(clock);
         Order order = null;
@@ -110,7 +117,7 @@ public class OrderService {
                     .status(STATUS_PENDING_PAY)
                     .shippingAddress(address.getRegion() + " " + address.getDetailAddress())
                     .receiverName(address.getReceiverName())
-                    .receiverPhone(address.getPhone())
+                    .receiverPhone(contactPhone)
                     .createdAt(now)
                     .build();
             try {
@@ -146,7 +153,7 @@ public class OrderService {
             throw BusinessException.notFound("订单不存在");
         }
         List<OrderItem> items = orderItemMapper.findByOrderId(order.getId());
-        return toResponse(order, items, reviewedItemIds(items));
+        return toResponse(order, items, reviewedItemIds(items), false);
     }
 
     @Transactional
@@ -212,7 +219,12 @@ public class OrderService {
         if (orderMapper.markShipped(orderNo, now) == 0) {
             throw stateConflict("仅待发货订单可以发货");
         }
-        return getByOrderNo(order.getUserId(), orderNo);
+        Order shipped = orderMapper.findByOrderNo(orderNo);
+        if (shipped == null) {
+            throw BusinessException.notFound("订单不存在");
+        }
+        List<OrderItem> items = orderItemMapper.findByOrderId(shipped.getId());
+        return toResponse(shipped, items, reviewedItemIds(items), true);
     }
 
     /**
@@ -220,10 +232,14 @@ public class OrderService {
      */
     public List<OrderResponse> adminList(String status) {
         List<Order> orders = orderMapper.findAll(normalizeStatus(status));
-        return assemble(orders);
+        return assemble(orders, true);
     }
 
     private List<OrderResponse> assemble(List<Order> orders) {
+        return assemble(orders, false);
+    }
+
+    private List<OrderResponse> assemble(List<Order> orders, boolean maskPhone) {
         if (orders.isEmpty()) {
             return List.of();
         }
@@ -235,7 +251,7 @@ public class OrderService {
             itemsByOrder.computeIfAbsent(item.getOrderId(), k -> new java.util.ArrayList<>()).add(item);
         }
         return orders.stream()
-                .map(order -> toResponse(order, itemsByOrder.getOrDefault(order.getId(), List.of()), reviewed))
+                .map(order -> toResponse(order, itemsByOrder.getOrDefault(order.getId(), List.of()), reviewed, maskPhone))
                 .toList();
     }
 
@@ -281,7 +297,7 @@ public class OrderService {
         return "ORD" + now.format(ORDER_NO_FORMATTER) + suffix;
     }
 
-    private OrderResponse toResponse(Order order, List<OrderItem> items, Set<Long> reviewed) {
+    private OrderResponse toResponse(Order order, List<OrderItem> items, Set<Long> reviewed, boolean maskPhone) {
         List<OrderItemResponse> itemResponses = items.stream()
                 .map(item -> new OrderItemResponse(
                         item.getId(),
@@ -301,7 +317,7 @@ public class OrderService {
                 order.getStatus(),
                 order.getShippingAddress(),
                 order.getReceiverName(),
-                order.getReceiverPhone(),
+                maskPhone ? PhoneUtils.maskPhone(order.getReceiverPhone()) : order.getReceiverPhone(),
                 order.getPaymentMethod(),
                 order.getCreatedAt(),
                 order.getPaidAt(),

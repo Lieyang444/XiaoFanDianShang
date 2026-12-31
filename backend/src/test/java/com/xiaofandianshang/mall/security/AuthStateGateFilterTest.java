@@ -153,4 +153,18 @@ class AuthStateGateFilterTest {
         MockHttpServletResponse response = run(request);
         assertEquals(200, response.getStatus());
     }
+
+    @Test
+    void publicAvatarPathIgnoresInvalidAndLockedTokens() throws Exception {
+        MockHttpServletRequest badToken = request("GET", "/api/files/avatars/550e8400-e29b-41d4-a716-446655440000.png");
+        badToken.addHeader("Authorization", "Bearer not-a-token");
+        MockHttpServletResponse badResponse = run(badToken);
+        assertEquals(200, badResponse.getStatus());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest lockedToken = request("GET", "/api/files/avatars/550e8400-e29b-41d4-a716-446655440000.png");
+        withToken(lockedToken, user(UserStatus.LOCKED));
+        MockHttpServletResponse lockedResponse = run(lockedToken);
+        assertEquals(200, lockedResponse.getStatus());
+    }
 }

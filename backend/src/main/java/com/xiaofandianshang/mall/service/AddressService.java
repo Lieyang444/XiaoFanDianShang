@@ -86,9 +86,10 @@ public class AddressService {
         if (receiverName.isEmpty() || receiverName.length() > 32) {
             throw BusinessException.badRequest("收货人姓名长度需为 1-32 个字符");
         }
-        if (!phone.matches("^[0-9+\\- ]{6,20}$")) {
-            throw BusinessException.badRequest("请输入正确的联系电话");
+        if (!PhoneUtils.isValid(phone)) {
+            throw BusinessException.badRequest("请输入正确的 11 位手机号");
         }
+        phone = PhoneUtils.normalize(phone);
         if (region.isEmpty() || region.length() > 128) {
             throw BusinessException.badRequest("请填写所在地区");
         }

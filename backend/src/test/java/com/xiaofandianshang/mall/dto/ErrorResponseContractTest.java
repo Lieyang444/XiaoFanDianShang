@@ -56,14 +56,14 @@ class ErrorResponseContractTest {
     @Test
     void userResponseMatchesSchemaExactly() throws Exception {
         UserResponse response = new UserResponse(1L, "alice", "爱丽丝", "alice@example.com",
-                "USER", "active", LocalDateTime.of(2026, 1, 1, 0, 0));
+                "USER", "active", LocalDateTime.of(2026, 1, 1, 0, 0), "/api/files/avatars/a.png", "139****5678");
         JsonNode json = JSON.valueToTree(response);
         JsonNode schema = schema("user.schema.json");
 
         assertEquals(names(schema.get("properties")), names(json));
         assertEquals(names(schema.get("properties")), new HashSet<>(List.of(
-                "id", "username", "nickname", "email", "role", "status", "createdAt")));
-        assertEquals(7, names(json).size());
+                "id", "username", "nickname", "email", "role", "status", "createdAt", "avatarUrl", "phone")));
+        assertEquals(9, names(json).size());
         assertEquals(Set.of("active", "locked", "deleted", "email_unverified"),
                 new HashSet<>(List.of(
                         schema.get("properties").get("status").get("enum").get(0).asText(),
@@ -77,7 +77,8 @@ class ErrorResponseContractTest {
     @Test
     void authResponseMatchesSchemaExactly() throws Exception {
         AuthResponse response = new AuthResponse("token",
-                new UserResponse(1L, "alice", "爱丽丝", null, "USER", "active", LocalDateTime.of(2026, 1, 1, 0, 0)));
+                new UserResponse(1L, "alice", "爱丽丝", null, "USER", "active", LocalDateTime.of(2026, 1, 1, 0, 0),
+                        null, null));
         JsonNode json = JSON.valueToTree(response);
         JsonNode schema = schema("auth-response.schema.json");
 
