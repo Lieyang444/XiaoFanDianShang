@@ -33,6 +33,8 @@ interface UserInfo {
   role: string;
   status: string;
   createdAt: string;
+  avatarUrl?: string | null;
+  phone?: string | null;
 }
 
 interface AuthResult {
@@ -75,6 +77,9 @@ interface ApiOrder {
   userId: number;
   totalAmountCents: number;
   status: string;
+  shippingAddress: string;
+  receiverName: string;
+  receiverPhone: string;
   paymentMethod: string | null;
   createdAt: string;
   paidAt: string | null;
@@ -261,6 +266,7 @@ interface OrderParams {
   addressId: number;
   productId: number;
   quantity?: number;
+  contactPhone?: string;
   key?: string;
 }
 
@@ -276,6 +282,7 @@ function createOrderRaw(
       addressId: params.addressId,
       productId: params.productId,
       quantity: params.quantity ?? 1,
+      contactPhone: params.contactPhone ?? '13912345678',
     },
   });
 }
@@ -1257,6 +1264,8 @@ test.describe('认证与权限', () => {
     expect(firstAuth.user.username).toMatch(/^wx_/);
     expect(firstAuth.user.nickname).toMatch(/^微信用户/);
     expect(firstAuth.user.createdAt).toMatch(ISO_CST);
+    expect(firstAuth.user.avatarUrl).toBeNull();
+    expect(firstAuth.user.phone).toBeNull();
 
     const second = await raw(request, 'POST', '/auth/wechat-login', { data: { code } });
     expect(second.status).toBe(200);
@@ -1270,12 +1279,20 @@ test.describe('认证与权限', () => {
     expect(users.filter((user) => user.username === firstAuth.user.username)).toHaveLength(1);
     expect(users.some((user) => user.role === 'MERCHANT')).toBe(false);
 
-    // AND-02：可携带合法 nickname 创建新买家
+    // AND-02：可携带合法 nickname 与 avatarUrl 创建新买家，重复登录带新昵称会更新档案
+    const nickCode = `e2e-nick-${stamp()}`;
     const withNickname = await raw(request, 'POST', '/auth/wechat-login', {
-      data: { code: `e2e-nick-${stamp()}`, nickname: '小程序买家' },
+      data: { code: nickCode, nickname: '小程序买家', avatarUrl: 'https://example.com/a.png' },
     });
     expect(withNickname.status).toBe(200);
     expect((withNickname.body as AuthResult).user.nickname).toBe('小程序买家');
+    expect((withNickname.body as AuthResult).user.avatarUrl).toBe('https://example.com/a.png');
+    const relogin = await raw(request, 'POST', '/auth/wechat-login', {
+      data: { code: nickCode, nickname: '更新后的昵称' },
+    });
+    expect(relogin.status).toBe(200);
+    expect((relogin.body as AuthResult).user.id).toBe((withNickname.body as AuthResult).user.id);
+    expect((relogin.body as AuthResult).user.nickname).toBe('更新后的昵称');
 
     // AND-03：旧注册/邮箱验证接口返回 404
     for (const legacyPath of ['/auth/register', '/auth/verify-email']) {
@@ -1291,6 +1308,58 @@ test.describe('认证与权限', () => {
     expect(unknown.status).toBe(400);
     expect(errorCode(unknown)).toBe('INVALID_REQUEST');
     expect(fieldErrors(unknown).extraField).toBeTruthy();
+  });
+
+  test('M1-01 手机号绑定、脱敏与档案更新', async ({ request }) => {
+    // WHEN：买家更新资料并在下单时提交 11 位大陆手机号，随后运营/买家分别查询
+    // THEN：档案更新、手机号绑定用户与订单快照；运营接口脱敏、买家本人订单详情保留完整号码；非法字段返回 400
+    const admin = await loginAdminApi(request);
+    const product = await createProductApi(request, admin.token, { stock: 5 });
+    const buyer = await createBuyerWithAddress(request);
+
+    const updated = await raw(request, 'PUT', '/users/me', {
+      token: buyer.token,
+      headers: { 'Idempotency-Key': newKey('profile') },
+      data: { nickname: '新买家', avatarUrl: 'https://example.com/a.png' },
+    });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(200);
+    expect((updated.body as UserInfo).nickname).toBe('新买家');
+    expect((updated.body as UserInfo).avatarUrl).toBe('https://example.com/a.png');
+
+    const badProfile = await raw(request, 'PUT', '/users/me', {
+      token: buyer.token,
+      headers: { 'Idempotency-Key': newKey('profile-bad') },
+      data: { avatarUrl: 'javascript:alert(1)' },
+    });
+    expect(badProfile.status).toBe(400);
+    expect(fieldErrors(badProfile).avatarUrl).toBeTruthy();
+
+    const badOrder = await createOrderRaw(request, buyer.token, {
+      addressId: buyer.addressId,
+      productId: product.id,
+      quantity: 1,
+      contactPhone: '12345',
+    });
+    expect(badOrder.status).toBe(400);
+    expect(errorCode(badOrder)).toBe('INVALID_REQUEST');
+    expect(fieldErrors(badOrder).contactPhone).toBeTruthy();
+
+    const order = await createOrderApi(request, buyer.token, {
+      addressId: buyer.addressId,
+      productId: product.id,
+      quantity: 1,
+      contactPhone: '13912345678',
+    });
+    expect(order.receiverPhone).toBe('13912345678');
+
+    const buyerOrder = await getJson<ApiOrder>(request, `/orders/${order.orderNo}`, buyer.token);
+    expect(buyerOrder.receiverPhone).toBe('13912345678');
+    const adminOrders = await getJson<ApiOrder[]>(request, '/admin/orders', admin.token);
+    expect(adminOrders.find((item) => item.orderNo === order.orderNo)?.receiverPhone).toBe('139****5678');
+    const me = await getJson<UserInfo>(request, '/users/me', buyer.token);
+    expect(me.phone).toBe('139****5678');
+    const users = await getJson<UserInfo[]>(request, '/admin/users', admin.token);
+    expect(users.find((user) => user.id === buyer.user.id)?.phone).toBe('139****5678');
   });
 });
 

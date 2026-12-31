@@ -60,21 +60,24 @@ XiaoFanDianShang/
 
 - **认证与角色**：
   - `POST /api/auth/login`：运营账号密码登录，仅 `ADMIN` 可成功（非运营账号返回 `403 FORBIDDEN`；凭据错误统一 `401 INVALID_CREDENTIALS`）。
-  - `POST /api/auth/wechat-login`：买家微信登录 `{ "code": "...", "nickname"?: "..." }`；`app.wechat.mock=true`（dev 默认）时以 `mock_` + `SHA-256(code)` 前 32 位生成稳定 openid，生产环境（`WECHAT_APPID`/`WECHAT_SECRET`）调用微信 `jscode2session`，失败返回 `502 WECHAT_LOGIN_FAILED`。`users.openid` 唯一，重复登录复用同一 `BUYER` 账号，新买家默认昵称「微信用户」+ 4 位。
+  - `POST /api/auth/wechat-login`：买家微信登录 `{ "code": "...", "nickname"?: "...", "avatarUrl"?: "..." }`；`app.wechat.mock=true`（dev 默认）时以 `mock_` + `SHA-256(code)` 前 32 位生成稳定 openid，生产环境（`WECHAT_APPID`/`WECHAT_SECRET`）调用微信 `jscode2session`，失败或 `errcode != 0` 返回 `502 WECHAT_LOGIN_FAILED` 且不建用户。`users.openid` 唯一，重复登录复用同一 `BUYER` 账号，携带昵称/头像时更新档案；新买家默认昵称「微信用户」+ 4 位，头像默认 `null`。
   - 不再提供买家注册、邮箱验证码与邮件通道，`email_unverified` 状态与 `MERCHANT` 角色已移除。
-  - `GET`/`PUT`/`DELETE /api/users/me` 查询、修改昵称、注销账号。
+  - `GET`/`PUT`/`DELETE /api/users/me` 查询、更新资料（`{ nickname?, avatarUrl?, phone? }`，至少一个字段，`avatarUrl` 可传 `null` 清除）、注销账号（M1 保留不扩展）；`POST /api/users/me/avatar` 上传头像（multipart 字段 `file`，≤2MB，jpeg/png/webp，校验魔数，UUID 命名，`413 PAYLOAD_TOO_LARGE`/`415 UNSUPPORTED_MEDIA_TYPE`/`400 INVALID_REQUEST`）；`GET /api/files/avatars/{name}` 公开只读。
+  - **手机号绑定与脱敏（M1）**：手机号统一校验 `^1[3-9]\d{9}$`（地址、资料、下单）；`POST /api/orders` 请求体为 `{ addressId, productId, quantity, contactPhone }`，校验通过后在同一流程更新 `users.phone` 与订单 `orders.receiver_phone` 快照；`PhoneUtils.maskPhone` 将 11 位号码脱敏为 `138****0000`，运营接口（`/api/admin/users`、`/api/admin/orders` 含发货）与 `UserResponse.phone` 返回脱敏值，买家本人 `GET /api/orders/{orderNo}` 保留完整 `receiverPhone`，日志不输出完整手机号与 `code`/`session_key`（dev 将 `com.xiaofandianshang.mall.repository` 日志级别设为 `INFO`，避免 MyBatis SQL 参数日志打印完整手机号）。
   - JWT 使用 HS256 签名（`Authorization: Bearer <token>`），`JwtAuthenticationFilter` 每次请求从数据库加载用户并执行状态门禁。
   - **账号状态机**：`active` → `200`，`locked` → `423 ACCOUNT_LOCKED`，`deleted` → `401 ACCOUNT_DELETED`；运营通过 `POST /api/admin/users/{id}/status` 提交 `{"status":"active"|"locked"}` 锁定/解锁，`deleted` 为不可逆终态。
   - **安全边界**：所有响应、错误与日志禁止包含 `password_hash`/`password`/`salt` 等敏感字段。
-  - 公开：`POST /api/auth/login`、`POST /api/auth/wechat-login`、`GET /api/products/**`、`GET /api/categories/**`；`ADMIN`：`/api/admin/**`；其余 `/api/users/**`、`/api/addresses/**`、`/api/orders/**`、`/api/refunds/**`、`/api/reviews/**` 需要登录。
+  - 公开：`POST /api/auth/login`、`POST /api/auth/wechat-login`、`GET /api/products/**`、`GET /api/categories/**`、`GET /api/files/avatars/**`；`ADMIN`：`/api/admin/**`；其余 `/api/users/**`、`/api/addresses/**`、`/api/orders/**`、`/api/refunds/**`、`/api/reviews/**` 需要登录。
 - **金额**：`products.price_cents`、`orders.total_amount_cents`、`order_items.price_cents`、`refunds.amount_cents` 均为 `BIGINT` 分；Java 使用 `Long`/`long` 与 `Math.multiplyExact`；Jackson 拒绝小数与字符串到整数金额的强制转换；查询参数使用 `minPriceCents` / `maxPriceCents`。
 - **时间**：`Clock` 为 `Clock.system(ZoneId.of("Asia/Shanghai"))`（`TimeConfig`），`JacksonConfig` 将 `LocalDateTime` 序列化为 `yyyy-MM-dd'T'HH:mm:ss.SSS+08:00`；请求体出现 `createdAt` 等未知时间字段返回 `400 INVALID_REQUEST`。dev JDBC 使用 `connectionTimeZone=+08:00&forceConnectionTimeZoneToSession=true`。
 - **幂等**：`IdempotencyFilter` 拦截 `/api/**` 中已认证的 `POST/PUT/PATCH/DELETE`（两个登录入口除外）：缺少 `Idempotency-Key` 返回 `400 IDEMPOTENCY_KEY_REQUIRED`，格式不符合 `^[A-Za-z0-9._:-]{8,128}$` 返回 `400 INVALID_IDEMPOTENCY_KEY`；作用域 `(actor_type, actor_id, method, route_key, idempotency_key)`，指纹为 `sha256(method + path + query + sha256(body))`；相同键同指纹重放首次 2xx 状态码与响应体，不同指纹返回 `409 IDEMPOTENCY_KEY_REUSED`，处理中返回 `409 IDEMPOTENCY_IN_PROGRESS`；非 2xx 响应删除占位记录允许重试；记录保留 24 小时。
-- **订单状态机**：`PENDING_PAY → PAID → SHIPPED → COMPLETED`，旁路 `CANCELLED`（仅 `PENDING_PAY`，回补库存）、`REFUNDING`（仅 `PAID`/`SHIPPED`）、`REFUNDED`（运营同意退款后回补库存）；非法迁移返回 `409 INVALID_STATE_TRANSITION`。支付方式仅 `WECHAT`（模拟支付）。下单请求 `{ addressId, productId, quantity }`（`quantity` 1–99），单笔订单仅 1 条 `order_items`。单号由服务端生成：`ORD`/`REF` + `yyyyMMddHHmmssSSS` + 6 位随机数，插入冲突重试 3 次，数据库唯一约束兜底。
+- **订单状态机**：`PENDING_PAY → PAID → SHIPPED → COMPLETED`，旁路 `CANCELLED`（仅 `PENDING_PAY`，回补库存）、`REFUNDING`（仅 `PAID`/`SHIPPED`）、`REFUNDED`（运营同意退款后回补库存）；非法迁移返回 `409 INVALID_STATE_TRANSITION`。支付方式仅 `WECHAT`（模拟支付）。下单请求 `{ addressId, productId, quantity, contactPhone }`（`quantity` 1–99，`contactPhone` 必填 11 位大陆手机号），单笔订单仅 1 条 `order_items`；幂等重放不重复更新档案或扣减库存。单号由服务端生成：`ORD`/`REF` + `yyyyMMddHHmmssSSS` + 6 位随机数，插入冲突重试 3 次，数据库唯一约束兜底。
 - **退款**：`refunds` 表以 `refund_no` 唯一、`order_id` 唯一管理；买家 `POST /api/orders/{orderNo}/refunds` 仅 `PAID`/`SHIPPED` 可申请，运营 `POST /api/admin/refunds/{refundNo}/approve` 同意后订单进入 `REFUNDED` 并回补库存，不提供驳回路径。
 - **多环境配置**：`application.yml` 中 `spring.profiles.active: ${SPRING_PROFILES_ACTIVE:dev}`。
   - `dev`：连接 `jdbc:mysql://localhost:3306/mall_dev`（默认 `root/123456`，可用 `DB_USERNAME`/`DB_PASSWORD`/`DB_URL` 覆盖），启动时执行 `schema.sql`；`DevDataInitializer` 在 `categories` 为空时写入种子数据（运营账号 `admin/admin123`、8 个分类、20 个单规格商品，价格以分存储），`app.wechat.mock=true`。
-  - `prod`：`DB_URL`、`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET` 必须由环境变量提供；`WECHAT_APPID`/`WECHAT_SECRET` 用于真实微信登录，`WECHAT_MOCK` 默认 `false`；`CORS_ALLOWED_ORIGINS` 可选（默认 `https://your-domain.example.com`）；`spring.sql.init.mode: never`。
+  - `prod`：`DB_URL`、`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET` 必须由环境变量提供；`WECHAT_APPID`/`WECHAT_SECRET` 用于真实微信登录，`WECHAT_MOCK` 默认 `false`；`CORS_ALLOWED_ORIGINS` 可选（默认 `https://your-domain.example.com`）；`APP_UPLOAD_DIR` 可选（默认运行目录下 `uploads`，从 `backend/` 启动即 `backend/uploads`，头像落盘于其下 `avatars/`，已 gitignore）；`spring.sql.init.mode: never`。
+  - **生产 DDL 变更（M1，需手工执行）**：`ALTER TABLE users ADD COLUMN avatar_url VARCHAR(512) NULL, ADD COLUMN phone VARCHAR(20) NULL;`
+  - **multipart 限制**：`spring.servlet.multipart.max-file-size=2MB`、`max-request-size=3MB`。
 
 #### 开发种子账号
 
@@ -84,30 +87,32 @@ XiaoFanDianShang/
 
 买家账号不预置，通过小程序 `wx.login` → `POST /api/auth/wechat-login` 自动创建；dev 环境可用任意 `code` 通过 mock 登录（同一 `code` 映射同一买家）。
 
-> 旧版本 `mall_dev` 库表结构不兼容时，请先重置数据库（`DROP DATABASE mall_dev; CREATE DATABASE mall_dev DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`）再启动后端重新建表并写入种子数据。
+> M1 在 `users` 表新增 `avatar_url`、`phone` 列；dev 库重置后由 `schema.sql` 自动重建。旧版本 `mall_dev` 库表结构不兼容时，请先重置数据库（`DROP DATABASE mall_dev; CREATE DATABASE mall_dev DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`）再启动后端重新建表并写入种子数据。
 
 #### API 摘要
 
 | 方法 | 路径 | 认证 | 说明 |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | 否 | 运营账号密码登录，返回 `{ token, user }`（仅 `ADMIN`） |
-| `POST` | `/api/auth/wechat-login` | 否 | 买家微信登录 `{ code, nickname? }`，返回 `{ token, user }` |
-| `GET` / `PUT` / `DELETE` | `/api/users/me` | 是 | 当前用户信息 / 修改昵称 / 注销账号（204） |
+| `POST` | `/api/auth/wechat-login` | 否 | 买家微信登录 `{ code, nickname?, avatarUrl? }`，返回 `{ token, user }` |
+| `GET` / `PUT` / `DELETE` | `/api/users/me` | 是 | 当前用户信息（含 `avatarUrl`、脱敏 `phone`）/ 更新资料 `{ nickname?, avatarUrl?, phone? }` / 注销账号（204） |
+| `POST` | `/api/users/me/avatar` | 是 | 上传头像（multipart 字段 `file`，≤2MB，jpeg/png/webp），返回 `UserResponse` |
+| `GET` | `/api/files/avatars/{name}` | 否 | 读取头像文件（公开只读，防路径穿越） |
 | `GET` | `/api/categories` | 否 | 分类列表 |
 | `GET` | `/api/products?keyword=&categoryId=&minPriceCents=&maxPriceCents=&sort=&page=1&size=12` | 否 | 上架商品搜索/筛选/排序分页 |
 | `GET` | `/api/products/{id}` | 否 | 商品详情（`{ product, ratingAvg, reviewCount }`） |
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/addresses`、`/api/addresses/{id}` | 是 | 收货地址列表与增改删 |
-| `POST` | `/api/orders` | 是 | 下单 `{ addressId, productId, quantity }`（201，单商品） |
+| `POST` | `/api/orders` | 是 | 下单 `{ addressId, productId, quantity, contactPhone }`（201，单商品，同步绑定 `users.phone` 与订单快照） |
 | `GET` | `/api/orders?status=`、`/api/orders/{orderNo}` | 是 | 本人订单列表（可按状态过滤）/ 详情 |
 | `POST` | `/api/orders/{orderNo}/pay`、`/cancel`、`/confirm` | 是 | 支付 `{ paymentMethod: "WECHAT" }` / 取消（仅待支付，回补库存）/ 确认收货（仅已发货） |
 | `GET` | `/api/products/{productId}/reviews`、`/api/reviews/mine` | 否 / 是 | 商品评价列表 / 我的评价 |
 | `POST` | `/api/orders/{orderNo}/reviews` | 是 | 评价订单商品 `{ rating, content }`（仅已完成订单） |
 | `POST` / `GET` | `/api/orders/{orderNo}/refunds`、`/api/refunds/mine` | 是 | 申请退款 `{ reason, description }`（201，仅 `PAID`/`SHIPPED`）/ 我的退款记录 |
 | `GET` | `/api/admin/stats` | ADMIN | 概览：`userCount`、`productCount`、`orderCount`、`pendingRefundCount`、`totalSalesCents` |
-| `GET` / `POST` | `/api/admin/users`、`/api/admin/users/{id}/status` | ADMIN | 用户列表 / 锁定或解锁（`status` 取 `active`/`locked`） |
+| `GET` / `POST` | `/api/admin/users`、`/api/admin/users/{id}/status` | ADMIN | 用户列表（`phone` 为脱敏值）/ 锁定或解锁（`status` 取 `active`/`locked`） |
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/admin/categories`、`/api/admin/categories/{id}` | ADMIN | 分类增改删查 |
 | `GET` / `POST` / `PUT` / `POST` | `/api/admin/products`、`/api/admin/products/{id}`、`/api/admin/products/{id}/status` | ADMIN | 商品列表 / 新增（201）/ 编辑 / 上下架 |
-| `GET` / `POST` | `/api/admin/orders`、`/api/admin/orders/{orderNo}/ship` | ADMIN | 订单查询（可按状态过滤）/ 发货（仅 `PAID`） |
+| `GET` / `POST` | `/api/admin/orders`、`/api/admin/orders/{orderNo}/ship` | ADMIN | 订单查询（可按状态过滤，`receiverPhone` 为脱敏值）/ 发货（仅 `PAID`） |
 | `GET` / `POST` | `/api/admin/refunds`、`/api/admin/refunds/{refundNo}/approve` | ADMIN | 退款单列表 / 同意退款（`REFUNDING → REFUNDED` 并回补库存） |
 
 旧接口 `/api/auth/register`、`/api/auth/verify-email`、`/api/cart/**`、`/api/shops/**`、`/api/merchant/**`、`/api/after-sales/**` 已移除，访问返回 `404 ROUTE_NOT_FOUND`。
@@ -160,9 +165,9 @@ npm run preview      # 预览构建产物
 
 `miniprogram/` 为原生微信小程序工程（不引入跨端框架），在微信开发者工具中导入该目录即可预览，`project.config.json` 已关闭域名校验（`urlCheck: false`），本地默认请求 `http://localhost:8080`（真机调试时改为局域网地址，修改 `utils/request.js` 的 `BASE_URL` 或 `app.js` 的 `globalData.baseUrl`）。
 
-- **请求与幂等**：`utils/request.js` 自动附加 `Authorization: Bearer <token>`，所有写接口自动携带 `Idempotency-Key`（两个登录入口除外），401 时清除会话并引导到「我的」页登录，统一解析 `{ error: { code, message, fieldErrors } }`。
+- **请求与幂等**：`utils/request.js` 自动附加 `Authorization: Bearer <token>`，所有写接口自动携带 `Idempotency-Key`（两个登录入口除外）；收到 401（非登录接口）时清除会话并**单飞静默重新登录**（`wx.login` → `POST /api/auth/wechat-login`），成功后复用原 `Idempotency-Key` 重试原请求一次；静默登录失败或重试仍 401 时不再自动重试，跳转「我的」页并提示（`ACCOUNT_LOCKED`/`ACCOUNT_DELETED`/`WECHAT_LOGIN_FAILED`）。统一解析 `{ error: { code, message, fieldErrors } }`。
 - **金额与时间**：`utils/format.js` 以整数分拆分元与分（`formatPrice`），时间按服务端 `+08:00` 时间戳直接展示（不做本地时区换算）。
-- **页面**：首页/搜索、商品详情、确认订单、收银台、订单列表、订单详情（支付/取消/确认收货/申请退款/评价）、退款记录、收货地址、我的（`wx.login` → `POST /api/auth/wechat-login` 登录/退出）。
+- **页面**：首页/搜索、商品详情、确认订单（「履约联系电话」输入并随下单提交 `contactPhone`）、收银台、订单列表、订单详情（支付/取消/确认收货/申请退款/评价）、退款记录、收货地址（11 位大陆手机号校验）、我的（`wx.login` → `POST /api/auth/wechat-login` 登录/退出；展示头像/昵称/脱敏手机号，支持编辑资料 `chooseAvatar` 上传头像与昵称保存，可跳过不阻断）。
 
 ### 电商平台快速开始
 
