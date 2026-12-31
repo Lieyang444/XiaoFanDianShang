@@ -20,6 +20,20 @@
     </view>
   </view>
 
+  <view class="card">
+    <view class="section-title">履约联系电话</view>
+    <input
+      class="input"
+      type="number"
+      maxlength="11"
+      value="{{contactPhone}}"
+      placeholder="请输入 11 位中国大陆手机号"
+      bindinput="onContactPhoneInput"
+    />
+    <view wx:if="{{contactPhoneError}}" class="field-error">{{contactPhoneError}}</view>
+    <view class="muted">用于商家联系您完成履约与配送，提交后同步绑定至当前账号</view>
+  </view>
+
   <view wx:if="{{product}}" class="card">
     <view class="section-title">商品信息</view>
     <view class="product-row">

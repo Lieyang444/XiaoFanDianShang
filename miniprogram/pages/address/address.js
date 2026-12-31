@@ -88,6 +88,10 @@ Page({
       wx.showToast({ title: '请完整填写收货信息', icon: 'none' })
       return
     }
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      wx.showToast({ title: '请输入正确的 11 位手机号', icon: 'none' })
+      return
+    }
     if (this.data.submitting) {
       return
     }

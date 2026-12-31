@@ -10,6 +10,8 @@ export interface User {
   role: Role
   status: UserStatus
   createdAt?: string
+  avatarUrl?: string | null
+  phone?: string | null
 }
 
 export interface AuthResponse {
@@ -121,6 +123,8 @@ export interface AdminUser {
   role: Role
   status: UserStatus
   createdAt: string
+  avatarUrl?: string | null
+  phone?: string | null
 }
 
 export interface ApiError {

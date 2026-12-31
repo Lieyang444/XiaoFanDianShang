@@ -1,14 +1,41 @@
 <view class="container">
   <view class="card profile-card">
     <view wx:if="{{user}}" class="profile-info">
-      <view class="nickname">{{user.nickname}}</view>
-      <view class="muted">账号：{{user.username}}</view>
+      <image wx:if="{{user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-placeholder">微</view>
+      <view class="profile-text">
+        <view class="nickname">{{user.nickname}}</view>
+        <view class="muted">{{user.phone ? '手机号：' + user.phone : '未绑定手机号'}}</view>
+      </view>
+      <button class="edit-btn" size="mini" bindtap="openEdit">编辑资料</button>
     </view>
     <view wx:else class="profile-info">
-      <view class="nickname">未登录</view>
-      <view class="muted">使用微信登录后即可下单、查看订单与退款</view>
+      <view class="avatar avatar-placeholder">未</view>
+      <view class="profile-text">
+        <view class="nickname">未登录</view>
+        <view class="muted">使用微信登录后即可下单、查看订单与退款</view>
+      </view>
     </view>
     <button wx:if="{{!user}}" class="btn-primary login-btn" loading="{{loggingIn}}" bindtap="handleLogin">微信登录</button>
+  </view>
+
+  <view wx:if="{{notice}}" class="card notice-card">{{notice}}</view>
+
+  <view wx:if="{{user && editing}}" class="card edit-card">
+    <view class="section-title">编辑资料</view>
+    <button class="choose-avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+      <image wx:if="{{avatarPreview}}" class="avatar" src="{{avatarPreview}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-placeholder">头像</view>
+    </button>
+    <view class="muted edit-tip">点击头像可选择微信头像，可跳过不修改</view>
+    <view class="edit-field">
+      <text class="edit-label">昵称</text>
+      <input class="edit-input" type="nickname" value="{{nicknameInput}}" placeholder="请输入昵称" bindinput="onNicknameInput" />
+    </view>
+    <view class="btn-row">
+      <button class="btn-ghost" bindtap="cancelEdit">取消</button>
+      <button class="btn-primary" loading="{{saving}}" bindtap="saveProfile">保存</button>
+    </view>
   </view>
 
   <view class="card menu-card">

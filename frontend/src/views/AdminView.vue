@@ -374,8 +374,19 @@ watch(activeTab, () => {
         <el-tab-pane label="用户管理" name="users">
           <el-table :data="users" style="width: 100%">
             <el-table-column prop="id" label="ID" width="70" />
+            <el-table-column label="头像" width="70">
+              <template #default="{ row }">
+                <el-avatar v-if="row.avatarUrl" :size="32" :src="row.avatarUrl" />
+                <el-avatar v-else :size="32">{{ (row.nickname || '用').slice(0, 1) }}</el-avatar>
+              </template>
+            </el-table-column>
             <el-table-column prop="username" label="账号" min-width="160" />
             <el-table-column prop="nickname" label="昵称" min-width="120" />
+            <el-table-column label="手机号" width="140">
+              <template #default="{ row }">
+                <span :data-testid="`user-phone-${row.id}`">{{ row.phone || '未绑定' }}</span>
+              </template>
+            </el-table-column>
             <el-table-column label="角色" width="90">
               <template #default="{ row }">
                 <el-tag size="small" :type="row.role === 'ADMIN' ? 'danger' : 'info'">
@@ -503,7 +514,7 @@ watch(activeTab, () => {
                     <span class="amount">{{ formatPrice(item.priceCents) }}</span>
                   </div>
                   <div class="muted order-expand__address">
-                    收货信息：{{ row.receiverName }} {{ row.receiverPhone }} · {{ row.shippingAddress }}
+                    收货信息：{{ row.receiverName }} {{ row.receiverPhone || '未绑定' }} · {{ row.shippingAddress }}
                   </div>
                 </div>
               </template>
