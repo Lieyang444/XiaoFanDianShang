@@ -147,6 +147,9 @@ Windows PowerShell 下用 `$env:SPRING_PROFILES_ACTIVE="prod"` 等方式设置�
 - **页面**：登录页（运营账号密码）；后台管理（标签页：数据概览、用户管理、分类管理、商品管理、订单管理、退款单），支持商品新增/编辑（元 ↔ 整数分转换，禁止浮点）、上下架、订单筛选与发货、退款同意、用户锁定/解锁。
 - **金额与时间**：`utils/format.ts` 的 `formatPrice(cents)` 以整数分拆分元与分输出 `¥79.00`，`yuanToCents` / `centsToYuanInput` 仅做字符串/整数运算；状态文案与新状态机一致（`PENDING_PAY` 待支付、`PAID` 已支付待发货、`SHIPPED` 已发货、`COMPLETED` 已完成、`CANCELLED` 已取消、`REFUNDING` 退款中、`REFUNDED` 已退款）。
 - **幂等**：`api/http.ts` 为写请求自动生成并附加 `Idempotency-Key`（两个登录入口除外），同一请求配置重试时复用已有键。
+- **登录与错误提示**：登录页提交前校验账号/密码非空（失败不发请求），仅向 `POST /api/auth/login` 发送 `{ username, password }`（去首尾空白）；错误映射为内联提示（`data-testid="login-error"`）：`INVALID_CREDENTIALS`「用户名或密码错误」、`FORBIDDEN`「仅运营账号可登录管理后台」、`ACCOUNT_LOCKED`「账号已被锁定，请联系平台管理员」、`ACCOUNT_DELETED`「账号已注销」；`fieldErrors` 回显到对应字段，修改输入即清除错误；成功后持久化 `mall_token` / `mall_user` 并跳转安全 `redirect`（仅站内路径，非法值回退 `/admin`）。已登录 `ADMIN` 访问 `/login` 重定向 `/admin`；`/register`、`/verify-email` 等旧路由重定向 `/login`。
+- **会话校验与过期重定向**：路由守卫对需要登录的页面异步调用 `GET /api/users/me` 校验会话（同一页面生命周期仅首次），失败则清理 `mall_token` 与 `mall_user` 并跳转 `/login?redirect=<原路径>&reason=expired`，登录页展示 `data-testid="login-expired-notice"`「登录已过期，请重新登录」；非 `ADMIN` 会话清理并提示「仅运营账号可访问管理后台」。非登录接口返回 401 同样清理会话并带 `redirect` 与 `reason=expired` 跳转。
+- **退出登录**：顶栏展示当前运营昵称/账号（`data-testid="header-user"`）与「退出登录」按钮（`data-testid="logout-btn"`），退出后清理会话、提示「已退出登录」并跳转 `/login`。
 - **路由守卫**：`/admin` 需要已登录的 `ADMIN` 账号；已登录访问 `/login` 跳转 `/admin`。
 
 #### 启动前端

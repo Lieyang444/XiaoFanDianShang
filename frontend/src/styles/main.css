@@ -169,6 +169,15 @@ a {
   color: var(--tb-orange);
 }
 
+.auth-card__alert {
+  margin-bottom: 16px;
+}
+
+.auth-card__alert .el-alert__title {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .auth-card__hint {
   margin-top: 14px;
   padding: 10px 12px;

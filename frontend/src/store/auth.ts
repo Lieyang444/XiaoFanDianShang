@@ -1,10 +1,8 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '@/api/auth'
-import { TOKEN_STORAGE_KEY } from '@/api/http'
+import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY, clearStoredSession } from '@/api/http'
 import type { User } from '@/types'
-
-const USER_STORAGE_KEY = 'mall_user'
 
 function readStoredUser(): User | null {
   try {
@@ -18,6 +16,7 @@ function readStoredUser(): User | null {
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(localStorage.getItem(TOKEN_STORAGE_KEY))
   const user = ref<User | null>(readStoredUser())
+  const sessionVerified = ref(false)
 
   const isAuthenticated = computed(() => Boolean(token.value))
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
@@ -25,6 +24,7 @@ export const useAuthStore = defineStore('auth', () => {
   function persist(newToken: string, newUser: User) {
     token.value = newToken
     user.value = newUser
+    sessionVerified.value = true
     localStorage.setItem(TOKEN_STORAGE_KEY, newToken)
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(newUser))
   }
@@ -39,22 +39,49 @@ export const useAuthStore = defineStore('auth', () => {
     persist(data.token, data.user)
   }
 
-  async function refreshProfile() {
-    if (!token.value) return
+  /**
+   * 校验当前本地 token 并对齐后端用户资料：同一页面生命周期内首次需要认证时调用一次。
+   * 校验失败（401/过期/锁定/注销/网络异常）会清理本地会话并返回 false。
+   */
+  async function ensureSession(): Promise<boolean> {
+    if (!token.value) {
+      return false
+    }
+    if (sessionVerified.value && user.value) {
+      return true
+    }
     try {
       const profile = await authApi.fetchMe()
       setUser(profile)
+      sessionVerified.value = true
+      return true
     } catch {
       logout()
+      return false
     }
+  }
+
+  async function refreshProfile() {
+    if (!token.value) return
+    await ensureSession()
   }
 
   function logout() {
     token.value = null
     user.value = null
-    localStorage.removeItem(TOKEN_STORAGE_KEY)
-    localStorage.removeItem(USER_STORAGE_KEY)
+    sessionVerified.value = false
+    clearStoredSession()
   }
 
-  return { token, user, isAuthenticated, isAdmin, login, refreshProfile, logout, setUser }
+  return {
+    token,
+    user,
+    isAuthenticated,
+    isAdmin,
+    login,
+    ensureSession,
+    refreshProfile,
+    logout,
+    setUser,
+  }
 })

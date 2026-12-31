@@ -11,5 +11,5 @@ export function login(payload: LoginPayload) {
 }
 
 export function fetchMe() {
-  return http.get<User>('/users/me').then((res) => res.data)
+  return http.get<User>('/users/me', { skipAuthHandler: true }).then((res) => res.data)
 }

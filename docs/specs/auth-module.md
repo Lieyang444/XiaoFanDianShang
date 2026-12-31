@@ -3,8 +3,8 @@
 | 项目 | 内容 |
 |---|---|
 | 模块 | Auth 用户认证、账号状态机与安全边界（双端平台版） |
-| 文档版本 | v2.0（已按平台约定改造；以 `openspec/changes/refactor-platform-conventions/specs/platform/spec.md` 与 `docs/specs/platform-conventions-migration.md` 为准） |
-| 状态 | 已批准并实施（OpenSpec change `refactor-platform-conventions`） |
+| 文档版本 | v2.1（v2.0 平台约定改造 + Web 管理后台登录联通；以 `openspec/changes/refactor-platform-conventions/specs/platform/spec.md`、`docs/specs/platform-conventions-migration.md` 与 `openspec/changes/complete-admin-auth-integration/specs/admin-auth/spec.md` 为准） |
+| 状态 | 已批准并实施（OpenSpec change `refactor-platform-conventions`、`complete-admin-auth-integration`） |
 | 接口风格 | REST/JSON 逻辑契约 |
 | 适用范围 | 运营（Web 管理后台，`ADMIN`）与买家（微信小程序，`BUYER`）两类角色 |
 
@@ -122,7 +122,14 @@
 - `fieldErrors` 仅回显字段名与原因文本，不回显字段值。
 - 公开路径：`POST /api/auth/login`、`POST /api/auth/wechat-login`、`GET /api/products/**`、`GET /api/categories/**`、`GET /api/files/avatars/**`；`/api/admin/**` 需要 `ADMIN`；其余业务接口需要已认证的 `active` 账号。
 
-## 6. 验收映射
+## 6. Web 管理后台登录接入
+
+- 登录：`POST /api/auth/login`（仅 `username`/`password`）；其余注册/邮箱验证页面与接口不提供（`/register`、`/verify-email` 前端重定向 `/login`，`POST /api/auth/register` 返回 `404 ROUTE_NOT_FOUND`）。
+- 会话校验：进入受保护页面前调用 `GET /api/users/me`（Bearer），校验失败或 401 时清理本地 `mall_token` / `mall_user` 并跳转 `/login?redirect=<原路径>&reason=expired`；非 `ADMIN` 清理会话并提示拒绝。
+- 错误提示：按 `error.code` 映射为登录页内联提示（`INVALID_CREDENTIALS` / `FORBIDDEN` / `ACCOUNT_LOCKED` / `ACCOUNT_DELETED`），`fieldErrors` 回显字段，修改输入即清除。
+- 详细规格见 `openspec/changes/complete-admin-auth-integration/specs/admin-auth/spec.md`。
+
+## 7. 验收映射
 
 | 场景（platform spec） | 覆盖方式 |
 |---|---|
@@ -131,4 +138,4 @@
 | GC-05/06/07 幂等 | `IdempotencyFilterTest`、HTTP 冒烟、E2E |
 | GC-01～GC-04 金额与时间 | `JacksonConfigTest`、`ProductServiceTest`、`OrderServiceTest`、`RefundServiceTest`、HTTP 冒烟、E2E |
 
-完整验收条目见 `openspec/changes/refactor-platform-conventions/specs/platform/spec.md`（GC-01～GC-18）；M1 身份与用户模块验收 F1.1～F1.4 见 `openspec/changes/add-m1-identity-user/specs/identity/spec.md`。
+完整验收条目见 `openspec/changes/refactor-platform-conventions/specs/platform/spec.md`（GC-01～GC-18）；M1 身份与用户模块验收 F1.1～F1.4 见 `openspec/changes/add-m1-identity-user/specs/identity/spec.md`；Web 管理后台登录联通验收见 `openspec/changes/complete-admin-auth-integration/specs/admin-auth/spec.md`。
