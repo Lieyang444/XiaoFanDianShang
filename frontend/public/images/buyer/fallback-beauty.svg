@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="美妆个护">
+  <defs>
+    <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff2f7"/>
+      <stop offset="1" stop-color="#ffc9e0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g3)"/>
+  <circle cx="480" cy="130" r="120" fill="#ffffff" opacity="0.5"/>
+  <rect x="250" y="190" width="100" height="200" rx="24" fill="#ffffff"/>
+  <rect x="270" y="140" width="60" height="64" rx="10" fill="#e85a9a"/>
+  <rect x="250" y="270" width="100" height="70" rx="8" fill="#ffd3e6"/>
+  <circle cx="390" cy="360" r="40" fill="#ffffff" opacity="0.85"/>
+  <circle cx="390" cy="360" r="16" fill="#e85a9a"/>
+  <text x="300" y="510" text-anchor="middle" fill="#b23a71" font-size="40" font-weight="700" font-family="Arial, 'Microsoft YaHei', sans-serif">美妆个护</text>
+</svg>

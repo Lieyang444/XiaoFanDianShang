@@ -1,7 +1,6 @@
 package com.xiaofandianshang.mall.dto;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 public record OrderResponse(
         Long id,
@@ -10,9 +9,15 @@ public record OrderResponse(
         String username,
         Long totalAmountCents,
         String status,
-        String shippingAddress,
+        String receiverAddress,
         String receiverName,
         String receiverPhone,
+        String remark,
+        LocalDateTime expiresAt,
+        String shippingCompany,
+        String shippingNo,
+        boolean abnormalFlag,
+        String abnormalReason,
         String paymentMethod,
         LocalDateTime createdAt,
         LocalDateTime paidAt,
@@ -20,6 +25,7 @@ public record OrderResponse(
         LocalDateTime completedAt,
         LocalDateTime cancelledAt,
         LocalDateTime refundedAt,
-        List<OrderItemResponse> items
+        PaymentSummary payment,
+        java.util.List<OrderItemResponse> items
 ) {
 }

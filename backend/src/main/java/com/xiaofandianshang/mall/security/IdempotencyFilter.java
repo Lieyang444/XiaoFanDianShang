@@ -54,7 +54,9 @@ public class IdempotencyFilter {
     private static final String HEADER = "Idempotency-Key";
     private static final Pattern KEY_PATTERN = Pattern.compile("^[A-Za-z0-9._:-]{8,128}$");
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
-    private static final Set<String> EXCLUDED_PATHS = Set.of("/api/auth/login", "/api/auth/wechat-login");
+    private static final Set<String> EXCLUDED_PATHS = Set.of(
+            "/api/auth/login", "/api/auth/wechat-login", "/api/auth/sms-code", "/api/auth/phone-login",
+            "/api/payments/wechat/notify");
     private static final long RETENTION_HOURS = 24;
 
     private final IdempotencyRecordMapper recordMapper;

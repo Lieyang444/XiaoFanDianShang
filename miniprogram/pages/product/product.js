@@ -1,5 +1,6 @@
-const { get } = require('../../utils/request')
+const { get, resolveImageUrl } = require('../../utils/request')
 const { formatPrice, formatDateTime } = require('../../utils/format')
+const { reportProductView } = require('../../utils/funnel')
 
 Page({
   data: {
@@ -21,14 +22,23 @@ Page({
     this.setData({ loading: true })
     try {
       const detail = await get('/api/products/' + this.data.productId)
+      const product = Object.assign({}, detail.product, {
+        imageUrl: resolveImageUrl(detail.product.coverUrl),
+        detailImageUrls: (detail.product.detailImages || []).map((url) => resolveImageUrl(url)),
+        soldOut: !!detail.product.soldOut || detail.product.stock <= 0
+      })
       this.setData({
-        product: detail.product,
+        product: product,
         priceText: formatPrice(detail.product.priceCents),
         ratingAvg: detail.ratingAvg || 0,
         reviewCount: detail.reviewCount || 0,
         loading: false
       })
       this.loadReviews()
+      if (!this.viewReported) {
+        this.viewReported = true
+        reportProductView(detail.product.id)
+      }
     } catch (error) {
       this.setData({ loading: false })
       wx.showToast({ title: error.message, icon: 'none' })
@@ -50,8 +60,8 @@ Page({
 
   buyNow() {
     const product = this.data.product
-    if (!product || product.status !== 1 || product.stock <= 0) {
-      wx.showToast({ title: '商品已下架或库存不足', icon: 'none' })
+    if (!product || product.soldOut || product.stock <= 0 || (product.status && product.status !== 'on')) {
+      wx.showToast({ title: '商品已售罄或已下架', icon: 'none' })
       return
     }
     wx.navigateTo({ url: '/pages/checkout/checkout?productId=' + product.id })

@@ -1,5 +1,5 @@
 import axios, { AxiosError } from 'axios'
-import type { ApiError } from '@/types'
+import type { ApiError, ApiResponse } from '@/types'
 
 export const TOKEN_STORAGE_KEY = 'mall_token'
 export const USER_STORAGE_KEY = 'mall_user'
@@ -75,6 +75,8 @@ http.interceptors.response.use(
         const current = window.location.pathname + window.location.search
         if (unauthorizedHandler) {
           unauthorizedHandler(current)
+        } else if (window.location.pathname.startsWith('/buyer')) {
+          window.location.href = `/buyer/login?redirect=${encodeURIComponent(current)}`
         } else if (!window.location.pathname.startsWith('/login')) {
           window.location.href = `/login?redirect=${encodeURIComponent(current)}&reason=expired`
         }
@@ -94,5 +96,16 @@ http.interceptors.response.use(
     return Promise.reject(apiError)
   },
 )
+
+/**
+ * 解析后端成功封套 { code, message, data }：code 非 OK 或结构缺失时抛出错误，
+ * 业务调用方只拿 data；HTTP 错误仍由上方响应拦截器统一转换为 ApiRequestError。
+ */
+export function parseResponse<T>(body: ApiResponse<T>): T {
+  if (!body || typeof body !== 'object' || body.code !== 'OK') {
+    throw new Error(body?.message || '请求失败')
+  }
+  return body.data
+}
 
 export default http

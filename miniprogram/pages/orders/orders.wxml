@@ -23,11 +23,14 @@
   >
     <view class="order-head">
       <text class="muted order-no">{{item.orderNo}}</text>
-      <text class="tag">{{item.statusText}}</text>
+      <view>
+        <text wx:if="{{item.abnormalFlag}}" class="tag">异常</text>
+        <text class="tag">{{item.statusText}}</text>
+      </view>
     </view>
     <view wx:for="{{item.items}}" wx:for-item="product" wx:key="id" class="order-product">
-      <text>{{product.productName}}</text>
-      <text class="muted"> × {{product.quantity}}</text>
+      <text>{{product.productTitle}}</text>
+      <text class="muted"> × {{product.qty}}</text>
     </view>
     <view class="order-foot">
       <text class="muted">{{item.createdAtText}}</text>

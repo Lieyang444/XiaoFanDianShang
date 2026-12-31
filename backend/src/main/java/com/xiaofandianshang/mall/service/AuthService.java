@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xiaofandianshang.mall.config.WechatProperties;
 import com.xiaofandianshang.mall.dto.AuthResponse;
 import com.xiaofandianshang.mall.dto.LoginRequest;
+import com.xiaofandianshang.mall.dto.PhoneLoginRequest;
+import com.xiaofandianshang.mall.dto.SmsCodeRequest;
+import com.xiaofandianshang.mall.dto.SmsCodeResponse;
 import com.xiaofandianshang.mall.dto.UpdateProfileRequest;
 import com.xiaofandianshang.mall.dto.UserResponse;
 import com.xiaofandianshang.mall.dto.WechatLoginRequest;
@@ -35,6 +38,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -56,6 +60,7 @@ public class AuthService {
     private final WechatProperties wechatProperties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final SmsCodeService smsCodeService;
 
     public AuthResponse login(LoginRequest request) {
         String username = request.username().strip();
@@ -68,6 +73,63 @@ public class AuthService {
             throw BusinessException.of(HttpStatus.FORBIDDEN, "FORBIDDEN", "仅运营账号可登录管理后台");
         }
         return issueForExisting(user);
+    }
+
+    public SmsCodeResponse sendSmsCode(SmsCodeRequest request) {
+        SmsCodeService.SmsCodeResult result = smsCodeService.send(request.phone());
+        return new SmsCodeResponse(result.expiresInSeconds(), result.mockCode());
+    }
+
+    /**
+     * 买家手机号验证码登录：校验并消费验证码后按手机号解析买家账号。
+     * 复用 id 最小的非注销 BUYER；仅存在已注销账号时返回 401 ACCOUNT_DELETED；无账号时自动建档。
+     */
+    @Transactional
+    public AuthResponse phoneLogin(PhoneLoginRequest request) {
+        String phone = request.phone();
+        smsCodeService.consume(phone, request.code());
+        List<User> buyers = userMapper.findBuyersByPhone(phone);
+        if (buyers != null && !buyers.isEmpty()) {
+            User deleted = null;
+            for (User candidate : buyers) {
+                if (!UserStatus.DELETED.equals(candidate.getStatus())) {
+                    return issueForExisting(candidate);
+                }
+                if (deleted == null) {
+                    deleted = candidate;
+                }
+            }
+            return issueForExisting(deleted);
+        }
+        String username = "web_" + sha256Hex(phone).substring(0, 24);
+        User existingByUsername = userMapper.findByUsername(username);
+        if (existingByUsername != null && ROLE_BUYER.equals(existingByUsername.getRole())) {
+            return issueForExisting(existingByUsername);
+        }
+        String lastFour = phone.length() >= 4 ? phone.substring(phone.length() - 4) : phone;
+        User user = User.builder()
+                .username(username)
+                .passwordHash(null)
+                .openid(null)
+                .nickname("用户" + lastFour)
+                .email(null)
+                .avatarUrl(null)
+                .phone(phone)
+                .role(ROLE_BUYER)
+                .status(UserStatus.ACTIVE)
+                .createdAt(LocalDateTime.now(clock))
+                .build();
+        try {
+            userMapper.insert(user);
+        } catch (DuplicateKeyException ex) {
+            User raced = userMapper.findByUsername(username);
+            if (raced != null) {
+                return issueForExisting(raced);
+            }
+            throw BusinessException.of(HttpStatus.CONFLICT, "PHONE_LOGIN_FAILED", "登录失败，请稍后重试");
+        }
+        User saved = userMapper.findById(user.getId());
+        return buildAuthResponse(saved != null ? saved : user);
     }
 
     @Transactional

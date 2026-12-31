@@ -17,7 +17,11 @@
     <view class="muted">原因：{{item.reason}}</view>
     <view wx:if="{{item.description}}" class="muted">描述：{{item.description}}</view>
     <view wx:if="{{item.reply}}" class="muted">回复：{{item.reply}}</view>
+    <view wx:if="{{item.rejectReason}}" class="muted">驳回理由：{{item.rejectReason}}</view>
+    <view wx:if="{{item.failReason}}" class="muted">退款失败原因：{{item.failReason}}（{{item.failCode}}）</view>
+    <view wx:if="{{item.wxRefundId}}" class="muted">微信退款单号：{{item.wxRefundId}}</view>
     <view class="muted">申请时间：{{item.createdAtText}}</view>
-    <view wx:if="{{item.processedAtText}}" class="muted">处理时间：{{item.processedAtText}}</view>
+    <view wx:if="{{item.reviewedAtText}}" class="muted">审核时间：{{item.reviewedAtText}}</view>
+    <view wx:if="{{item.refundedAtText}}" class="muted">退款时间：{{item.refundedAtText}}</view>
   </view>
 </view>

@@ -58,9 +58,35 @@
   justify-content: space-between;
 }
 
+.product-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .product-name {
   font-size: 30rpx;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-subtitle {
+  font-size: 24rpx;
+  color: #999999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sold-out-tag {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: #ffffff;
+  background: #999999;
+  border-radius: 8rpx;
+  padding: 2rpx 10rpx;
 }
 
 .product-footer {

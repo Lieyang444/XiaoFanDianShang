@@ -16,6 +16,33 @@
   margin: 12rpx 0;
 }
 
+.detail-subtitle {
+  font-size: 26rpx;
+  color: #999999;
+  margin-bottom: 8rpx;
+}
+
+.sold-out-tag {
+  display: inline-block;
+  font-size: 22rpx;
+  color: #ffffff;
+  background: #999999;
+  border-radius: 8rpx;
+  padding: 2rpx 12rpx;
+  margin-bottom: 8rpx;
+}
+
+.detail-images {
+  margin-top: 16rpx;
+}
+
+.detail-extra-image {
+  width: 100%;
+  border-radius: 12rpx;
+  margin-top: 12rpx;
+  background: #f0f0f0;
+}
+
 .section-title {
   font-size: 30rpx;
   font-weight: 600;

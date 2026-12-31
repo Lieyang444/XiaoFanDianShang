@@ -28,7 +28,7 @@
 
 ### 1.2 Out of Scope
 
-- 手机号验证码登录、买家账号密码体系（运营后台账号密码登录属于 `auth-module.md`，不在 M1 变更范围）。
+- 手机号验证码登录、买家账号密码体系（运营后台账号密码登录属于 `auth-module.md`，不在 M1 变更范围；其中网页端手机号验证码登录已由后续变更 `add-buyer-web-storefront` 补齐，见 `openspec/changes/add-buyer-web-storefront/`）。
 - 多端账号合并与账号注销（注：当前后端存在 `DELETE /api/users/me`，处置见第 9 节 Q6）。
 - 会员等级、积分、用户标签与画像体系。
 - 用户数据导出与隐私合规自助中心（按监管要求另行评估）。

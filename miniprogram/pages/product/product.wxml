@@ -6,7 +6,9 @@
 
     <view class="card">
       <view class="price detail-price">{{priceText}}</view>
-      <view class="detail-name">{{product.name}}</view>
+      <view class="detail-name">{{product.title}}</view>
+      <view wx:if="{{product.subtitle}}" class="detail-subtitle">{{product.subtitle}}</view>
+      <view wx:if="{{product.soldOut}}" class="sold-out-tag">已售罄</view>
       <view class="muted">库存 {{product.stock}} · 销量 {{product.sales}}</view>
       <view class="muted">分类：{{product.categoryName || '未分类'}}</view>
       <view class="muted">评分：{{ratingAvg}}（{{reviewCount}} 条评价）</view>
@@ -15,6 +17,15 @@
     <view class="card">
       <view class="section-title">商品描述</view>
       <view class="detail-desc">{{product.description || '暂无描述'}}</view>
+      <view wx:if="{{product.detailImageUrls.length > 0}}" class="detail-images">
+        <image
+          wx:for="{{product.detailImageUrls}}"
+          wx:key="*this"
+          class="detail-extra-image"
+          src="{{item}}"
+          mode="widthFix"
+        />
+      </view>
     </view>
 
     <view class="card">
@@ -30,6 +41,6 @@
       </view>
     </view>
 
-    <button class="btn-primary buy-btn" bindtap="buyNow">立即购买</button>
+    <button class="btn-primary buy-btn" disabled="{{product.soldOut}}" bindtap="buyNow">{{product.soldOut ? '已售罄' : '立即购买'}}</button>
   </block>
 </view>

@@ -87,6 +87,20 @@ class IdempotencyFilterTest {
     }
 
     @Test
+    void reviewImageUploadRequiresIdempotencyKey() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        FilterChain chain = (req, res) -> calls.incrementAndGet();
+        MockHttpServletRequest upload = new MockHttpServletRequest("POST", "/api/reviews/images");
+        upload.setContentType("multipart/form-data; boundary=----x");
+
+        MockHttpServletResponse response = run(upload, chain);
+        assertEquals(400, response.getStatus());
+        assertEquals("IDEMPOTENCY_KEY_REQUIRED",
+                objectMapper.readTree(response.getContentAsString()).path("error").path("code").asText());
+        assertEquals(0, calls.get());
+    }
+
+    @Test
     void authenticatedWriteCachesSuccessAndReplaysSameResponse() throws Exception {
         IdempotencyRecord placeholder = IdempotencyRecord.builder().id(1L).actorType("BUYER").actorId(1L)
                 .method("POST").routeKey("/api/orders").idempotencyKey("order-key-1")
@@ -177,6 +191,21 @@ class IdempotencyFilterTest {
         SecurityContextHolder.clearContext();
         run(request("{\"productId\":1}", null), chain);
         assertEquals(2, calls.get());
+    }
+
+    @Test
+    void smsCodeAndPhoneLoginAreExcludedFromIdempotency() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        FilterChain chain = (req, res) -> calls.incrementAndGet();
+        for (String path : List.of("/api/auth/sms-code", "/api/auth/phone-login")) {
+            MockHttpServletRequest req = new MockHttpServletRequest("POST", path);
+            req.setContentType("application/json");
+            req.setContent("{\"phone\":\"13800000000\"}".getBytes(StandardCharsets.UTF_8));
+            MockHttpServletResponse response = run(req, chain);
+            assertEquals(200, response.getStatus());
+        }
+        assertEquals(2, calls.get());
+        verify(recordMapper, never()).insert(any(IdempotencyRecord.class));
     }
 
     @Test

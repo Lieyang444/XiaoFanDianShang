@@ -1,19 +1,27 @@
 package com.xiaofandianshang.mall.service;
 
+import com.xiaofandianshang.mall.dto.AdminProductResponse;
 import com.xiaofandianshang.mall.dto.AdminStatsResponse;
 import com.xiaofandianshang.mall.dto.AdminUserResponse;
 import com.xiaofandianshang.mall.dto.ProductSaveRequest;
-import com.xiaofandianshang.mall.entity.Product;
+import com.xiaofandianshang.mall.dto.StockAdjustRequest;
+import com.xiaofandianshang.mall.dto.StockLogResponse;
 import com.xiaofandianshang.mall.entity.User;
 import com.xiaofandianshang.mall.entity.UserStatus;
 import com.xiaofandianshang.mall.repository.OrderMapper;
 import com.xiaofandianshang.mall.repository.ProductMapper;
+import com.xiaofandianshang.mall.repository.ReconDiffMapper;
 import com.xiaofandianshang.mall.repository.RefundMapper;
 import com.xiaofandianshang.mall.repository.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,14 +35,52 @@ public class AdminService {
     private final OrderMapper orderMapper;
     private final RefundMapper refundMapper;
     private final ProductService productService;
+    private final ReconDiffMapper reconDiffMapper;
+    private final Clock clock;
 
     public AdminStatsResponse stats() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate today = now.toLocalDate();
+        LocalDateTime todayStart = today.atStartOfDay();
+        LocalDateTime last7Start = today.minusDays(6).atStartOfDay();
+        AdminStatsResponse.OverviewMetrics todayMetrics = metrics(todayStart, now);
+        AdminStatsResponse.OverviewMetrics last7Metrics = metrics(last7Start, now);
         return new AdminStatsResponse(
                 userMapper.count(),
                 productMapper.countAll(),
                 orderMapper.count(),
                 refundMapper.countPending(),
-                orderMapper.sumSalesCents());
+                orderMapper.sumSalesCents(),
+                todayMetrics,
+                last7Metrics,
+                orderMapper.countAbnormal(),
+                reconDiffMapper.countOpen(),
+                refundMapper.countFailed(),
+                productMapper.countZeroStockOn());
+    }
+
+    private AdminStatsResponse.OverviewMetrics metrics(LocalDateTime start, LocalDateTime end) {
+        long orderCount = orderMapper.countCreatedBetween(start, end);
+        long paidOrderCount = orderMapper.countPaidBetween(start, end);
+        Long gmv = orderMapper.sumPaidGmvCentsBetween(start, end);
+        long refundedOrderCount = refundMapper.countRefundedBetween(start, end);
+        return new AdminStatsResponse.OverviewMetrics(
+                start,
+                end,
+                orderCount,
+                paidOrderCount,
+                gmv == null ? 0L : gmv,
+                rate(paidOrderCount, orderCount),
+                refundedOrderCount,
+                rate(refundedOrderCount, paidOrderCount));
+    }
+
+    private BigDecimal rate(long numerator, long denominator) {
+        if (denominator <= 0) {
+            return BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.valueOf(numerator)
+                .divide(BigDecimal.valueOf(denominator), 4, RoundingMode.HALF_UP);
     }
 
     public List<AdminUserResponse> listUsers() {
@@ -69,35 +115,32 @@ public class AdminService {
         return toUserResponse(userMapper.findById(userId));
     }
 
-    public List<Product> listProducts(String keyword, Integer status) {
-        String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        Integer normalizedStatus = status == null ? null : validateStatus(status);
-        return productMapper.adminList(normalizedKeyword, normalizedStatus);
+    public List<AdminProductResponse> listProducts(String keyword, String status) {
+        return productService.listAdmin(keyword, status);
     }
 
-    public Product createProduct(ProductSaveRequest request) {
-        return productService.create(request);
+    public AdminProductResponse createProduct(Long adminId, ProductSaveRequest request) {
+        return productService.create(adminId, request);
     }
 
-    public Product updateProduct(Long productId, ProductSaveRequest request) {
-        return productService.update(productId, request);
+    public AdminProductResponse updateProduct(Long adminId, Long productId, ProductSaveRequest request) {
+        return productService.update(adminId, productId, request);
     }
 
-    public Product updateProductStatus(Long productId, Integer status) {
-        int value = validateStatus(status);
-        Product product = productMapper.findById(productId);
-        if (product == null) {
-            throw BusinessException.notFound("商品不存在");
-        }
-        productMapper.updateStatus(productId, value);
-        return productMapper.findById(productId);
+    public AdminProductResponse updateProductStatus(Long adminId, Long productId, String status) {
+        return productService.updateStatus(adminId, productId, status);
     }
 
-    private int validateStatus(Integer status) {
-        if (status == null || (status != 0 && status != 1)) {
-            throw BusinessException.badRequest("状态值只能为 0 或 1");
-        }
-        return status;
+    public void deleteProduct(Long adminId, Long productId) {
+        productService.softDelete(adminId, productId);
+    }
+
+    public AdminProductResponse adjustProductStock(Long adminId, Long productId, StockAdjustRequest request) {
+        return productService.adjustStock(adminId, productId, request);
+    }
+
+    public List<StockLogResponse> listProductStockLogs(Long productId) {
+        return productService.listStockLogs(productId);
     }
 
     private AdminUserResponse toUserResponse(User user) {

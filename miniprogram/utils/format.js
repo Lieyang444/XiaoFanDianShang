@@ -74,8 +74,11 @@ function orderStatusText(status) {
 }
 
 const REFUND_STATUS_TEXT = {
-  PENDING: '待处理',
-  APPROVED: '已同意'
+  PENDING: '待审核',
+  REFUNDING: '退款中',
+  REFUNDED: '已退款',
+  REJECTED: '已驳回',
+  FAILED: '退款失败'
 }
 
 function refundStatusText(status) {

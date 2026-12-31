@@ -17,13 +17,22 @@ spring:
       write-dates-as-timestamps: false
   servlet:
     multipart:
-      max-file-size: 2MB
-      max-request-size: 3MB
+      max-file-size: 5MB
+      max-request-size: 6MB
   mvc:
     throw-exception-if-no-handler-found: true
   web:
     resources:
       add-mappings: false
+
+springdoc:
+  api-docs:
+    # OpenAPI JSON 端点；默认关闭，dev 默认开启，可用环境变量 OPENAPI_ENABLED 显式覆盖
+    enabled: ${OPENAPI_ENABLED:false}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${OPENAPI_ENABLED:false}
+    path: /swagger-ui.html
 
 mybatis:
   configuration:
@@ -42,6 +51,40 @@ app:
     mock: ${WECHAT_MOCK:false}
     appid: ${WECHAT_APPID:}
     secret: ${WECHAT_SECRET:}
+  sms:
+    # 买家网页手机号登录验证码：dev 默认 mock=true（不真发短信）；生产 mock=false 且未接入真实通道时返回 503 SMS_NOT_CONFIGURED
+    mock: ${SMS_MOCK:false}
+    mock-code: ${SMS_MOCK_CODE:123456}
+    code-ttl-seconds: ${SMS_CODE_TTL_SECONDS:300}
+    cooldown-seconds: ${SMS_COOLDOWN_SECONDS:60}
   upload:
     # 头像等上传文件根目录；相对运行目录解析（从 backend/ 启动即 backend/uploads，已 gitignore），生产通过 APP_UPLOAD_DIR 配置
     dir: ${APP_UPLOAD_DIR:uploads}
+  order:
+    # 待支付订单有效期（分钟）与超时关单扫描配置
+    expire-minutes: ${ORDER_EXPIRE_MINUTES:30}
+    close-scan-interval-ms: ${ORDER_CLOSE_SCAN_INTERVAL_MS:60000}
+    close-batch-size: ${ORDER_CLOSE_BATCH_SIZE:100}
+  pay:
+    # 支付网关模式：dev 默认 mock=true，生产必须为 false 并使用真实微信支付 APIv3 凭证
+    mock: ${PAY_MOCK:false}
+    notify-url: ${WXPAY_NOTIFY_URL:}
+    # 退款结果回调地址（HTTPS），真实模式退款必填；未配置时真实模式退款失败保持 REFUNDING 并记录 PAY_NOT_CONFIGURED
+    refund-notify-url: ${WXPAY_REFUND_NOTIFY_URL:}
+    # 仅 dev/测试：mock 退款网关返回失败，用于验收失败保持 REFUNDING 与人工重试流程
+    mock-refund-failure: ${PAY_MOCK_REFUND_FAILURE:false}
+    wxpay:
+      appid: ${WXPAY_APPID:}
+      mchid: ${WXPAY_MCHID:}
+      api-v3-key: ${WXPAY_API_V3_KEY:}
+      cert-serial: ${WXPAY_CERT_SERIAL:}
+      private-key-path: ${WXPAY_PRIVATE_KEY_PATH:}
+      platform-cert-path: ${WXPAY_PLATFORM_CERT_PATH:}
+      platform-serial: ${WXPAY_PLATFORM_SERIAL:}
+      jsapi-url: ${WXPAY_JSAPI_URL:https://api.mch.weixin.qq.com/v3/pay/transactions/jsapi}
+      refund-url: ${WXPAY_REFUND_URL:https://api.mch.weixin.qq.com/v3/refund/domestic/refunds}
+      refund-query-url: ${WXPAY_REFUND_QUERY_URL:https://api.mch.weixin.qq.com/v3/refund/domestic/refunds/{refundNo}}
+      bill-url: ${WXPAY_BILL_URL:https://api.mch.weixin.qq.com/v3/bill/tradebill}
+  recon:
+    # 每日支付对账调度（Asia/Shanghai），默认每日 05:00 对账前一日
+    cron: ${RECON_CRON:0 0 5 * * *}

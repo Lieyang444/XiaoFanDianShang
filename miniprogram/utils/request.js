@@ -18,6 +18,20 @@ function getBaseUrl() {
   return BASE_URL
 }
 
+function resolveImageUrl(url) {
+  if (!url) {
+    return ''
+  }
+  const text = String(url)
+  if (text.indexOf('http://') === 0 || text.indexOf('https://') === 0) {
+    return text
+  }
+  if (text.indexOf('/') === 0) {
+    return getBaseUrl() + text
+  }
+  return text
+}
+
 function getToken() {
   const app = getApp()
   if (app && app.globalData && app.globalData.token) {
@@ -327,12 +341,14 @@ function wechatLogin(profile) {
 module.exports = {
   BASE_URL,
   generateIdempotencyKey,
+  getToken,
   request,
   get,
   post,
   put,
   del,
   upload,
+  resolveImageUrl,
   wechatLogin,
   clearSession
 }

@@ -7,14 +7,17 @@
       </view>
       <view class="muted">订单号：{{order.orderNo}}</view>
       <view class="muted">支付方式：{{order.paymentMethod === 'WECHAT' ? '微信支付' : '未支付'}}</view>
+      <view wx:if="{{expiresText}}" class="muted">支付截止：{{expiresText}}</view>
+      <view wx:if="{{paymentText}}" class="muted">支付信息：{{paymentText}}</view>
+      <view wx:if="{{order.abnormalFlag}}" class="muted">异常标记：{{order.abnormalReason || '支付异常，请联系客服'}}</view>
     </view>
 
     <view class="card">
       <view wx:for="{{order.items}}" wx:key="id" class="item-row">
         <image wx:if="{{item.imageUrl}}" class="item-image" src="{{item.imageUrl}}" mode="aspectFill" />
         <view class="item-info">
-          <view>{{item.productName}}</view>
-          <view class="muted">单价 {{item.priceText}} × {{item.quantity}}</view>
+          <view>{{item.productTitle}}</view>
+          <view class="muted">单价 {{item.priceText}} × {{item.qty}} · 小计 {{item.subtotalText}}</view>
         </view>
       </view>
     </view>
@@ -22,7 +25,27 @@
     <view class="card">
       <view class="card-title">收货信息</view>
       <view>{{order.receiverName}} {{order.receiverPhone}}</view>
-      <view class="muted">{{order.shippingAddress}}</view>
+      <view class="muted">{{order.receiverAddress}}</view>
+      <view wx:if="{{order.remark}}" class="muted">备注：{{order.remark}}</view>
+    </view>
+
+    <view wx:if="{{shippingText}}" class="card">
+      <view class="card-title">物流信息</view>
+      <view>物流公司：{{order.shippingCompany || '-'}}</view>
+      <view>物流单号：{{order.shippingNo || '-'}}</view>
+          </view>
+
+    <view wx:if="{{refunds.length > 0}}" class="card">
+      <view class="card-title">退款记录</view>
+      <view wx:for="{{refunds}}" wx:key="refundNo" class="refund-item">
+        <view class="muted">{{item.refundNo}} · {{item.createdAtText}}</view>
+        <view>状态：<text class="tag">{{item.statusText}}</text> · 金额：{{item.amountText}}</view>
+        <view class="muted">原因：{{item.reason}}</view>
+        <view wx:if="{{item.rejectReason}}" class="muted">驳回理由：{{item.rejectReason}}</view>
+        <view wx:if="{{item.failReason}}" class="muted">失败原因：{{item.failReason}}（{{item.failCode}}）</view>
+        <view wx:if="{{item.reply}}" class="muted">回复：{{item.reply}}</view>
+        <view wx:if="{{item.refundedAtText}}" class="muted">退款时间：{{item.refundedAtText}}</view>
+      </view>
     </view>
 
     <view class="card">

@@ -21,7 +21,8 @@ Page({
           amountText: formatPrice(item.amountCents),
           statusText: refundStatusText(item.status),
           createdAtText: formatDateTime(item.createdAt),
-          processedAtText: formatDateTime(item.processedAt)
+          reviewedAtText: formatDateTime(item.reviewedAt),
+          refundedAtText: formatDateTime(item.refundedAt)
         }))
       })
     } catch (error) {

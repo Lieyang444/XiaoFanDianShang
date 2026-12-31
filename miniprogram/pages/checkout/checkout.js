@@ -1,4 +1,4 @@
-const { get, post, generateIdempotencyKey } = require('../../utils/request')
+const { get, post, generateIdempotencyKey, resolveImageUrl } = require('../../utils/request')
 const { formatPrice } = require('../../utils/format')
 
 const PHONE_PATTERN = /^1[3-9]\d{9}$/
@@ -13,6 +13,7 @@ Page({
     selectedAddressId: null,
     contactPhone: '',
     contactPhoneError: '',
+    remark: '',
     totalText: '¥0.00',
     stockMax: 1,
     submitting: false
@@ -39,10 +40,14 @@ Page({
   async loadProduct() {
     try {
       const detail = await get('/api/products/' + this.data.productId)
-      const stockMax = Math.max(1, Math.min(99, detail.product.stock))
+      const product = Object.assign({}, detail.product, {
+        imageUrl: resolveImageUrl(detail.product.coverUrl),
+        soldOut: !!detail.product.soldOut || detail.product.stock <= 0
+      })
+      const stockMax = Math.max(1, Math.min(99, product.stock))
       this.setData({
-        product: detail.product,
-        priceText: formatPrice(detail.product.priceCents),
+        product: product,
+        priceText: formatPrice(product.priceCents),
         stockMax: stockMax,
         quantity: Math.min(this.data.quantity, stockMax)
       })
@@ -86,6 +91,10 @@ Page({
     this.setData({ contactPhone: value, contactPhoneError: '' })
   },
 
+  onRemarkInput(event) {
+    this.setData({ remark: String(event.detail.value || '').slice(0, 255) })
+  },
+
   goAddress() {
     wx.navigateTo({ url: '/pages/address/address' })
   },
@@ -107,6 +116,11 @@ Page({
   },
 
   async submitOrder() {
+    const product = this.data.product
+    if (!product || product.soldOut || product.stock <= 0) {
+      wx.showToast({ title: '商品已售罄', icon: 'none' })
+      return
+    }
     if (!this.data.selectedAddressId) {
       wx.showToast({ title: '请选择收货地址', icon: 'none' })
       return
@@ -129,7 +143,8 @@ Page({
         addressId: this.data.selectedAddressId,
         productId: this.data.productId,
         quantity: this.data.quantity,
-        contactPhone: contactPhone
+        contactPhone: contactPhone,
+        remark: String(this.data.remark || '').trim()
       }, { idempotencyKey: this.pendingKey })
       this.pendingKey = ''
       wx.setStorageSync('contact_phone', contactPhone)

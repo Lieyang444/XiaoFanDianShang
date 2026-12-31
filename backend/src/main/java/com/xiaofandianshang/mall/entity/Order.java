@@ -20,11 +20,18 @@ public class Order {
      */
     private Long totalAmountCents;
     private String status;
-    private String shippingAddress;
+    private String receiverAddress;
     private String receiverName;
     private String receiverPhone;
+    private String remark;
     private String paymentMethod;
+    private LocalDateTime expiresAt;
+    private String shippingCompany;
+    private String shippingNo;
+    private Integer abnormalFlag;
+    private String abnormalReason;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
     private LocalDateTime paidAt;
     private LocalDateTime shippedAt;
     private LocalDateTime completedAt;

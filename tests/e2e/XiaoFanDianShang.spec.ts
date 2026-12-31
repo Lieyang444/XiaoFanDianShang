@@ -44,14 +44,42 @@ interface AuthResult {
 
 interface ApiProduct {
   id: number;
-  name: string;
+  categoryId: number | null;
+  categoryName?: string | null;
+  title: string;
+  subtitle: string;
   description: string;
+  coverUrl: string;
+  detailImages: string[];
   priceCents: number;
   stock: number;
+  stockAlert: number;
+  lowStock: boolean;
+  status: 'draft' | 'on' | 'off';
+  sortWeight: number;
   sales: number;
-  status: number;
+  createdBy: number | null;
   createdAt: string;
+  updatedAt: string;
 }
+
+interface ApiProductDetail {
+  id: number;
+  title: string;
+  subtitle: string;
+  description: string;
+  coverUrl: string;
+  detailImages: string[];
+  priceCents: number;
+  stock: number;
+  soldOut: boolean;
+  sales: number;
+}
+
+const E2E_PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 interface ApiAddress {
   id: number;
@@ -65,21 +93,37 @@ interface ApiAddress {
 interface ApiOrderItem {
   id: number;
   productId: number;
-  productName: string;
-  priceCents: number;
-  quantity: number;
+  productTitle: string;
+  imageUrl: string | null;
+  unitPriceCents: number;
+  qty: number;
+  subtotalCents: number;
   reviewed: boolean;
+}
+
+interface ApiPaymentSummary {
+  transactionId: string;
+  payChannel: string;
+  status: string;
+  paidAt: string | null;
 }
 
 interface ApiOrder {
   id: number;
   orderNo: string;
   userId: number;
+  username: string;
   totalAmountCents: number;
   status: string;
-  shippingAddress: string;
+  receiverAddress: string;
   receiverName: string;
   receiverPhone: string;
+  remark: string | null;
+  expiresAt: string;
+  shippingCompany: string | null;
+  shippingNo: string | null;
+  abnormalFlag: boolean;
+  abnormalReason: string | null;
   paymentMethod: string | null;
   createdAt: string;
   paidAt: string | null;
@@ -87,7 +131,22 @@ interface ApiOrder {
   completedAt: string | null;
   cancelledAt: string | null;
   refundedAt: string | null;
+  payment: ApiPaymentSummary | null;
   items: ApiOrderItem[];
+}
+
+interface ApiPayParams {
+  appId: string;
+  timeStamp: string;
+  nonceStr: string;
+  packageValue: string;
+  signType: string;
+  paySign: string;
+}
+
+interface ApiPayResult {
+  order: ApiOrder;
+  payParams: ApiPayParams | null;
 }
 
 interface ApiRefund {
@@ -97,8 +156,14 @@ interface ApiRefund {
   amountCents: number;
   status: string;
   reply: string | null;
+  rejectReason: string | null;
+  failReason: string | null;
+  failCode: string | null;
+  retryCount: number;
+  preRefundOrderStatus: string | null;
+  reviewedAt: string | null;
+  refundedAt: string | null;
   createdAt: string;
-  processedAt: string | null;
 }
 
 interface ApiErrorBody {
@@ -244,20 +309,24 @@ async function createBuyerWithAddress(
 async function createProductApi(
   request: APIRequestContext,
   adminToken: string,
-  options: { name?: string; priceCents?: number; stock?: number; status?: number } = {},
+  options: { title?: string; priceCents?: number; stock?: number; status?: 'draft' | 'on' | 'off' } = {},
 ): Promise<ApiProduct> {
-  const name = options.name ?? `E2E商品-${stamp()}`;
+  const title = options.title ?? `E2E商品-${stamp()}`;
   return postJson<ApiProduct>(request, '/admin/products', {
     token: adminToken,
     headers: { 'Idempotency-Key': newKey('prod') },
     data: {
-      name,
+      title,
+      subtitle: 'E2E 自动化测试副标题',
       description: 'E2E 自动化测试商品',
+      coverUrl: 'https://example.com/e2e-cover.png',
+      detailImages: [],
       priceCents: options.priceCents ?? 7900,
       stock: options.stock ?? 10,
-      imageUrl: null,
+      stockAlert: 5,
       categoryId: 1,
-      status: options.status ?? 1,
+      status: options.status ?? 'on',
+      sortWeight: 0,
     },
   });
 }
@@ -267,6 +336,7 @@ interface OrderParams {
   productId: number;
   quantity?: number;
   contactPhone?: string;
+  remark?: string;
   key?: string;
 }
 
@@ -283,6 +353,7 @@ function createOrderRaw(
       productId: params.productId,
       quantity: params.quantity ?? 1,
       contactPhone: params.contactPhone ?? '13912345678',
+      remark: params.remark,
     },
   });
 }
@@ -339,11 +410,15 @@ async function shipApi(
   adminToken: string,
   orderNo: string,
   key = newKey('ship'),
+  data: { shippingCompany?: string; shippingNo?: string } = {},
 ): Promise<RawResult> {
   return raw(request, 'POST', `/admin/orders/${orderNo}/ship`, {
     token: adminToken,
     headers: { 'Idempotency-Key': key },
-    data: {},
+    data: {
+      shippingCompany: data.shippingCompany ?? '顺丰速运',
+      shippingNo: data.shippingNo ?? 'SF10000001',
+    },
   });
 }
 
@@ -374,7 +449,7 @@ async function approveRefundApi(
 }
 
 async function productStock(request: APIRequestContext, productId: number): Promise<number> {
-  const detail = await getJson<{ product: ApiProduct }>(request, `/products/${productId}`);
+  const detail = await getJson<{ product: ApiProductDetail }>(request, `/products/${productId}`);
   return detail.product.stock;
 }
 
@@ -400,7 +475,7 @@ async function orderInStatus(
 
   const paid = await payApi(request, buyerToken, order.orderNo);
   expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-  order = paid.body as ApiOrder;
+  order = (paid.body as ApiPayResult).order;
   if (target === 'PAID') return order;
 
   if (target === 'REFUNDING' || target === 'REFUNDED') {
@@ -528,7 +603,7 @@ test.describe('金额与时间规范', () => {
     expect(product.priceCents).toBe(7900);
     expect(typeof product.priceCents).toBe('number');
 
-    const detail = await getJson<{ product: ApiProduct }>(request, `/products/${product.id}`);
+    const detail = await getJson<{ product: ApiProductDetail }>(request, `/products/${product.id}`);
     expect(detail.product.priceCents).toBe(7900);
     expect(Number.isInteger(detail.product.priceCents)).toBe(true);
 
@@ -537,14 +612,22 @@ test.describe('金额与时间规范', () => {
       addressId: buyer.addressId,
       productId: product.id,
       quantity: 2,
+      remark: '  E2E 备注  ',
     });
-    // AND-01：订单金额与明细单价均为整数分
+    // AND-01：订单金额与明细单价均为整数分，且快照/收货/过期/备注字段齐全
     expect(order.totalAmountCents).toBe(15800);
     expect(Number.isInteger(order.totalAmountCents)).toBe(true);
+    expect(order.receiverAddress).toBe('浙江省 杭州市 西湖区 文三路 100 号');
+    expect(order.remark).toBe('E2E 备注');
+    expect(order.expiresAt).toMatch(ISO_CST);
+    expect(order.abnormalFlag).toBe(false);
+    expect(order.payment).toBeNull();
     expect(order.items).toHaveLength(1);
     const firstItem = order.items[0];
-    expect(firstItem?.priceCents).toBe(7900);
-    expect(firstItem?.quantity).toBe(2);
+    expect(firstItem?.productTitle).toBeTruthy();
+    expect(firstItem?.unitPriceCents).toBe(7900);
+    expect(firstItem?.qty).toBe(2);
+    expect(firstItem?.subtotalCents).toBe(15800);
   });
 
   test('GC-02 非法金额输入被拒绝', async ({ request }) => {
@@ -554,7 +637,7 @@ test.describe('金额与时间规范', () => {
     const badName = `坏金额-${stamp()}`;
 
     // 原始 JSON 字面量 79.00（小数）：Jackson 禁止浮点转整数
-    const decimalBody = `{"name":"${badName}","description":"x","priceCents":79.00,"stock":1,"imageUrl":null,"categoryId":1,"status":1}`;
+    const decimalBody = `{"title":"${badName}","subtitle":"","description":"x","priceCents":79.00,"stock":1,"stockAlert":5,"coverUrl":"https://example.com/e2e-cover.png","detailImages":[],"categoryId":1,"status":"on","sortWeight":0}`;
     const decimal = await raw(request, 'POST', '/admin/products', {
       token: admin.token,
       headers: { 'Idempotency-Key': newKey('bad'), 'Content-Type': 'application/json' },
@@ -568,13 +651,17 @@ test.describe('金额与时间规范', () => {
       token: admin.token,
       headers: { 'Idempotency-Key': newKey('bad') },
       data: {
-        name: badName,
+        title: badName,
+        subtitle: '',
         description: 'x',
+        coverUrl: 'https://example.com/e2e-cover.png',
+        detailImages: [],
         priceCents: '7900',
         stock: 1,
-        imageUrl: null,
+        stockAlert: 5,
         categoryId: 1,
-        status: 1,
+        status: 'on',
+        sortWeight: 0,
       },
     });
     expect(stringResult.status).toBe(400);
@@ -586,13 +673,17 @@ test.describe('金额与时间规范', () => {
         token: admin.token,
         headers: { 'Idempotency-Key': newKey('bad') },
         data: {
-          name: badName,
+          title: badName,
+          subtitle: '',
           description: 'x',
+          coverUrl: 'https://example.com/e2e-cover.png',
+          detailImages: [],
           priceCents: badValue,
           stock: 1,
-          imageUrl: null,
+          stockAlert: 5,
           categoryId: 1,
-          status: 1,
+          status: 'on',
+          sortWeight: 0,
         },
       });
       expect(result.status).toBe(400);
@@ -614,20 +705,23 @@ test.describe('金额与时间规范', () => {
       token: admin.token,
       headers: { 'Idempotency-Key': newKey('badput') },
       data: {
-        name: valid.name,
+        title: valid.title,
+        subtitle: valid.subtitle,
         description: 'x',
+        coverUrl: valid.coverUrl,
+        detailImages: [],
         priceCents: 79.5,
-        stock: 5,
-        imageUrl: null,
+        stockAlert: 5,
         categoryId: 1,
-        status: 1,
+        status: 'on',
+        sortWeight: 0,
       },
     });
     expect(updateBad.status).toBe(400);
     expect(fieldErrors(updateBad).priceCents).toBeTruthy();
     const after = await getJson<ApiProduct[]>(
       request,
-      `/admin/products?keyword=${encodeURIComponent(valid.name)}`,
+      `/admin/products?keyword=${encodeURIComponent(valid.title)}`,
       admin.token,
     );
     expect(after.find((item) => item.id === valid.id)?.priceCents).toBe(7900);
@@ -638,7 +732,7 @@ test.describe('金额与时间规范', () => {
     // THEN-03：展示为 ¥79.00，前端以整数分拆分元与分，不使用浮点乘除
     const admin = await loginAdminApi(request);
     const name = `GC03商品-${stamp()}`;
-    const product = await createProductApi(request, admin.token, { name, priceCents: 7900 });
+    const product = await createProductApi(request, admin.token, { title: name, priceCents: 7900 });
 
     await loginAdminUi(page);
     await clickTab(page, '商品管理');
@@ -669,7 +763,14 @@ test.describe('金额与时间规范', () => {
 
     const paid = await payApi(request, buyer.token, order.orderNo);
     expect(paid.status).toBe(200);
-    expect((paid.body as ApiOrder).paidAt).toMatch(ISO_CST);
+    const payResult = paid.body as ApiPayResult;
+    expect(payResult.order.status).toBe('PAID');
+    expect(payResult.order.paidAt).toMatch(ISO_CST);
+    expect(payResult.order.payment?.transactionId).toMatch(/^MOCK-/);
+    expect(payResult.order.payment?.status).toBe('SUCCESS');
+    expect(payResult.payParams?.packageValue).toMatch(/^prepay_id=/);
+    expect(payResult.payParams?.signType).toBe('RSA');
+    expect(payResult.payParams?.paySign).toBeTruthy();
 
     const applied = await applyRefundApi(request, buyer.token, order.orderNo);
     expect(applied.status).toBe(201);
@@ -999,8 +1100,8 @@ test.describe('业务范围与订单状态机', () => {
 
     const paid = await payApi(request, buyer.token, order.orderNo);
     expect(paid.status).toBe(200);
-    expect((paid.body as ApiOrder).status).toBe('PAID');
-    expect((paid.body as ApiOrder).paidAt).toMatch(ISO_CST);
+    expect((paid.body as ApiPayResult).order.status).toBe('PAID');
+    expect((paid.body as ApiPayResult).order.paidAt).toMatch(ISO_CST);
 
     // AND-01：对 PAID 再支付返回 409
     const payAgain = await payApi(request, buyer.token, order.orderNo);
@@ -1012,10 +1113,16 @@ test.describe('业务范围与订单状态机', () => {
     expect((shipped.body as ApiOrder).status).toBe('SHIPPED');
     expect((shipped.body as ApiOrder).shippedAt).toMatch(ISO_CST);
 
-    // AND-02：对 SHIPPED 再次发货返回 409
+    // AND-02：对 SHIPPED 以相同物流重复发货幂等 200，不同物流返回 409
     const shipAgain = await shipApi(request, admin.token, order.orderNo);
-    expect(shipAgain.status).toBe(409);
-    expect(errorCode(shipAgain)).toBe('INVALID_STATE_TRANSITION');
+    expect(shipAgain.status).toBe(200);
+    expect((shipAgain.body as ApiOrder).shippedAt).toBe((shipped.body as ApiOrder).shippedAt);
+    const shipDifferent = await shipApi(request, admin.token, order.orderNo, newKey('ship'), {
+      shippingCompany: '中通快递',
+      shippingNo: 'ZT10000002',
+    });
+    expect(shipDifferent.status).toBe(409);
+    expect(errorCode(shipDifferent)).toBe('INVALID_STATE_TRANSITION');
 
     const confirmed = await confirmApi(request, buyer.token, order.orderNo);
     expect(confirmed.status).toBe(200);
@@ -1128,7 +1235,7 @@ test.describe('业务范围与订单状态机', () => {
 
   test('GC-13 同意退款进入终态', async ({ request }) => {
     // WHEN-13：运营对 REFUNDING 订单的退款单调用同意退款
-    // THEN-13：退款单变为 APPROVED 并记录 processedAt，订单变为 REFUNDED 并回补库存；再次同意返回 409
+    // THEN-13：退款单变为 REFUNDED 并记录 reviewedAt/refundedAt，订单变为 REFUNDED 并回补库存；再次同意返回 409
     const admin = await loginAdminApi(request);
     const product = await createProductApi(request, admin.token, { stock: 2 });
     const buyer = await createBuyerWithAddress(request);
@@ -1152,8 +1259,9 @@ test.describe('业务范围与订单状态机', () => {
     const approved = await approveRefundApi(request, admin.token, refund.refundNo);
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     const approvedRefund = approved.body as ApiRefund;
-    expect(approvedRefund.status).toBe('APPROVED');
-    expect(approvedRefund.processedAt).toMatch(ISO_CST);
+    expect(approvedRefund.status).toBe('REFUNDED');
+    expect(approvedRefund.reviewedAt).toMatch(ISO_CST);
+    expect(approvedRefund.refundedAt).toMatch(ISO_CST);
 
     const orderRefunded = await getJson<ApiOrder>(request, `/orders/${order.orderNo}`, buyer.token);
     expect(orderRefunded.status).toBe('REFUNDED');
@@ -1175,8 +1283,8 @@ test.describe('业务范围与订单状态机', () => {
     expect(shipRefunded.status).toBe(409);
     expect(errorCode(shipRefunded)).toBe('INVALID_STATE_TRANSITION');
 
-    // AND-04：运营退款单列表包含已同意记录
-    const approvedList = await getJson<ApiRefund[]>(request, '/admin/refunds?status=APPROVED', admin.token);
+    // AND-04：运营退款单列表包含已退款记录
+    const approvedList = await getJson<ApiRefund[]>(request, '/admin/refunds?status=REFUNDED', admin.token);
     expect(approvedList.some((item) => item.refundNo === refund.refundNo)).toBe(true);
   });
 });
@@ -1202,13 +1310,17 @@ test.describe('认证与权限', () => {
       token: buyer.token,
       headers: { 'Idempotency-Key': newKey('buyer') },
       data: {
-        name: '买家越权商品',
+        title: '买家越权商品',
+        subtitle: '',
         description: 'x',
+        coverUrl: 'https://example.com/e2e-cover.png',
+        detailImages: [],
         priceCents: 100,
         stock: 1,
-        imageUrl: null,
+        stockAlert: 5,
         categoryId: 1,
-        status: 1,
+        status: 'on',
+        sortWeight: 0,
       },
     });
     expect(buyerWrite.status).toBe(403);
@@ -1222,9 +1334,18 @@ test.describe('认证与权限', () => {
       orderCount: number;
       pendingRefundCount: number;
       totalSalesCents: number;
+      today: { orderCount: number; paidGmvCents: number; payConversionRate: number };
+      last7Days: { orderCount: number; paidOrderCount: number; payConversionRate: number; refundRate: number };
+      abnormalOrderCount: number;
+      openReconDiffCount: number;
+      failedRefundCount: number;
+      zeroStockProductCount: number;
     }>(request, '/admin/stats', admin.token);
     expect(typeof stats.userCount).toBe('number');
     expect(typeof stats.totalSalesCents).toBe('number');
+    expect(typeof stats.today.orderCount).toBe('number');
+    expect(typeof stats.last7Days.payConversionRate).toBe('number');
+    expect(typeof stats.openReconDiffCount).toBe('number');
 
     // AND-01：旧买家/商家种子账号不再存在，登录统一 401 INVALID_CREDENTIALS
     const oldBuyer = await raw(request, 'POST', '/auth/login', {
@@ -1354,8 +1475,13 @@ test.describe('认证与权限', () => {
 
     const buyerOrder = await getJson<ApiOrder>(request, `/orders/${order.orderNo}`, buyer.token);
     expect(buyerOrder.receiverPhone).toBe('13912345678');
-    const adminOrders = await getJson<ApiOrder[]>(request, '/admin/orders', admin.token);
-    expect(adminOrders.find((item) => item.orderNo === order.orderNo)?.receiverPhone).toBe('139****5678');
+    const adminOrders = await getJson<{ code: string; data: { items: ApiOrder[]; total: number; page: number; size: number } }>(
+      request,
+      '/admin/orders?status=ALL',
+      admin.token,
+    );
+    expect(adminOrders.code).toBe('OK');
+    expect(adminOrders.data.items.find((item) => item.orderNo === order.orderNo)?.receiverPhone).toBe('139****5678');
     const me = await getJson<UserInfo>(request, '/users/me', buyer.token);
     expect(me.phone).toBe('139****5678');
     const users = await getJson<UserInfo[]>(request, '/admin/users', admin.token);
@@ -1442,11 +1568,20 @@ test.describe('Web 管理后台', () => {
     await dialog.locator('[data-testid="product-form-name"]').fill(name);
     await dialog.locator('textarea[placeholder="请输入商品描述"]').fill('E2E 后台新增商品');
     await dialog.locator('[data-testid="product-form-price"]').fill('79.00');
-    await dialog.locator('.el-input-number input').fill('5');
+    await dialog.locator('[data-testid="product-form-stock"] input').fill('5');
+    await dialog
+      .locator('[data-testid="product-cover-file"]')
+      .setInputFiles({ name: 'e2e-cover.png', mimeType: 'image/png', buffer: E2E_PNG_BYTES });
+    await expect(dialog.locator('[data-testid="product-cover-url"]')).toContainText('/api/files/products/');
     await dialog.locator('[data-testid="product-form-submit"]').click();
     await expectToast(page, '商品已新增');
 
-    const createWrite = findWrite(writes, 'POST', '/api/admin/products');
+    const uploadWrite = findWrite(writes, 'POST', '/api/admin/products/images');
+    expect(uploadWrite, '上传主图应发出写请求').toBeTruthy();
+    expect(uploadWrite?.key).toMatch(KEY_PATTERN);
+    const createWrite = writes.find(
+      (entry) => entry.method === 'POST' && entry.url.endsWith('/api/admin/products'),
+    );
     expect(createWrite).toBeTruthy();
     expect(createWrite?.key).toMatch(KEY_PATTERN);
     expect(JSON.parse(createWrite?.body ?? '{}').priceCents).toBe(7900);
@@ -1457,7 +1592,7 @@ test.describe('Web 管理后台', () => {
       `/admin/products?keyword=${encodeURIComponent(name)}`,
       admin.token,
     );
-    const product = createdList.find((item) => item.name === name);
+    const product = createdList.find((item) => item.title === name);
     expect(product, '后台新增商品应写入数据库').toBeTruthy();
     if (!product) return;
     expect(product.priceCents).toBe(7900);
@@ -1515,8 +1650,15 @@ test.describe('Web 管理后台', () => {
     const orderRow = page.locator('.el-table__row:visible').filter({ hasText: order.orderNo });
     await expect(orderRow).toBeVisible();
     await page.locator(`[data-testid="ship-btn-${order.orderNo}"]`).click();
-    await messageBox(page).getByRole('button', { name: '确认发货', exact: true }).click();
+    const shipDialog = page.locator('.el-dialog:visible').filter({ hasText: '订单发货' });
+    await shipDialog.locator('input[data-testid="ship-company-input"]').fill('顺丰速运');
+    await shipDialog.locator('input[data-testid="ship-no-input"]').fill('SF10000001');
+    await shipDialog.getByRole('button', { name: '确认发货', exact: true }).click();
     await expectToast(page, '发货成功');
+    // 默认筛选为「已支付待发货」，发货后订单转入已发货，需切换到全部状态查看
+    await page.locator('.el-select').filter({ hasText: '已支付待发货' }).click();
+    await page.locator('.el-select-dropdown__item:visible').filter({ hasText: '全部状态' }).click();
+    await page.getByRole('button', { name: '刷新', exact: true }).click();
     await expect(page.locator(`[data-testid="order-status-${order.orderNo}"]`)).toContainText('已发货');
     const shipWrite = findWrite(writes, 'POST', `/admin/orders/${order.orderNo}/ship`);
     expect(shipWrite).toBeTruthy();
@@ -1530,6 +1672,7 @@ test.describe('Web 管理后台', () => {
     const replay = await raw(request, 'POST', `/admin/orders/${order.orderNo}/ship`, {
       token: admin.token,
       headers: { 'Idempotency-Key': replayKey },
+      data: { shippingCompany: '顺丰速运', shippingNo: 'SF10000001' },
     });
     expect(replay.status, JSON.stringify(replay.body)).toBe(200);
     expect((replay.body as ApiOrder).status).toBe('SHIPPED');
@@ -1550,7 +1693,7 @@ test.describe('Web 管理后台', () => {
     await expect(prompt).toBeVisible();
     await prompt.getByRole('button', { name: '同意退款', exact: true }).click();
     await expectToast(page, '已同意退款');
-    await expect(page.locator(`[data-testid="refund-status-${refund.refundNo}"]`)).toContainText('已同意');
+    await expect(page.locator(`[data-testid="refund-status-${refund.refundNo}"]`)).toContainText('已退款');
     const approveWrite = findWrite(writes, 'POST', `/admin/refunds/${refund.refundNo}/approve`);
     expect(approveWrite).toBeTruthy();
     expect(approveWrite?.key).toMatch(KEY_PATTERN);
@@ -1559,7 +1702,7 @@ test.describe('Web 管理后台', () => {
     const finalOrder = await getJson<ApiOrder>(request, `/orders/${order.orderNo}`, buyer.token);
     expect(finalOrder.status).toBe('REFUNDED');
     const refunds = await getJson<ApiRefund[]>(request, '/admin/refunds', admin.token);
-    expect(refunds.find((item) => item.refundNo === refund.refundNo)?.status).toBe('APPROVED');
+    expect(refunds.find((item) => item.refundNo === refund.refundNo)?.status).toBe('REFUNDED');
     const products = await getJson<ApiProduct[]>(
       request,
       `/admin/products?keyword=${encodeURIComponent(name)}`,
@@ -1567,7 +1710,7 @@ test.describe('Web 管理后台', () => {
     );
     const savedProduct = products.find((item) => item.id === product.id);
     expect(savedProduct?.priceCents).toBe(8850);
-    expect(savedProduct?.status).toBe(1);
+    expect(savedProduct?.status).toBe('on');
 
     // AND-02：管理端所有写请求均携带幂等键
     const adminWrites = writes.filter((entry) => entry.url.includes('/api/admin/'));

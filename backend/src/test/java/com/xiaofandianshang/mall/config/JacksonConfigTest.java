@@ -31,22 +31,22 @@ class JacksonConfigTest {
     @Test
     void parsesIntegralCents() throws Exception {
         ProductSaveRequest request = mapper.readValue(
-                "{\"name\":\"鼠标\",\"priceCents\":7900,\"stock\":10}", ProductSaveRequest.class);
+                "{\"title\":\"鼠标\",\"priceCents\":7900,\"stock\":10}", ProductSaveRequest.class);
         assertEquals(7900L, request.priceCents());
     }
 
     @Test
     void rejectsDecimalAndStringCents() {
         assertThrows(JsonProcessingException.class, () -> mapper.readValue(
-                "{\"name\":\"鼠标\",\"priceCents\":79.00}", ProductSaveRequest.class));
+                "{\"title\":\"鼠标\",\"priceCents\":79.00}", ProductSaveRequest.class));
         assertThrows(JsonProcessingException.class, () -> mapper.readValue(
-                "{\"name\":\"鼠标\",\"priceCents\":\"7900\"}", ProductSaveRequest.class));
+                "{\"title\":\"鼠标\",\"priceCents\":\"7900\"}", ProductSaveRequest.class));
     }
 
     @Test
     void rejectsUnknownFieldsIncludingClientTime() {
         assertThrows(UnrecognizedPropertyException.class, () -> mapper.readValue(
-                "{\"name\":\"鼠标\",\"priceCents\":7900,\"createdAt\":\"2026-12-31T00:00:00+08:00\"}",
+                "{\"title\":\"鼠标\",\"priceCents\":7900,\"createdAt\":\"2026-12-31T00:00:00+08:00\"}",
                 ProductSaveRequest.class));
     }
 }

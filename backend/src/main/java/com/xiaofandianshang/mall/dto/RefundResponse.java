@@ -14,7 +14,15 @@ public record RefundResponse(
         String description,
         String status,
         String reply,
-        LocalDateTime createdAt,
-        LocalDateTime processedAt
+        String rejectReason,
+        Long operatorId,
+        LocalDateTime reviewedAt,
+        String wxRefundId,
+        String failReason,
+        String failCode,
+        Integer retryCount,
+        String preRefundOrderStatus,
+        LocalDateTime refundedAt,
+        LocalDateTime createdAt
 ) {
 }

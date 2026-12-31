@@ -36,17 +36,56 @@ export function orderStatusTagType(status: OrderStatus | string): 'warning' | 's
 }
 
 export const REFUND_STATUS_TEXT: Record<RefundStatus, string> = {
-  PENDING: '待处理',
-  APPROVED: '已同意',
+  PENDING: '待审核',
+  REFUNDING: '退款中',
+  REFUNDED: '已退款',
+  REJECTED: '已驳回',
+  FAILED: '退款失败',
 }
+
+export const REFUND_STATUSES: RefundStatus[] = ['PENDING', 'REFUNDING', 'REFUNDED', 'REJECTED', 'FAILED']
 
 export function refundStatusText(status: string): string {
   return REFUND_STATUS_TEXT[status as RefundStatus] ?? status
 }
 
-export function refundStatusTagType(status: string): 'warning' | 'success' | 'danger' {
-  if (status === 'APPROVED') return 'success'
+export function refundStatusTagType(status: string): 'warning' | 'success' | 'danger' | 'info' {
+  if (status === 'REFUNDED') return 'success'
+  if (status === 'REFUNDING' || status === 'FAILED') return 'danger'
+  if (status === 'REJECTED') return 'info'
   return 'warning'
+}
+
+export const RECON_DIFF_TYPE_TEXT: Record<string, string> = {
+  LOCAL_ONLY: '本地独有',
+  WX_ONLY: '微信独有',
+  AMOUNT_MISMATCH: '金额不一致',
+}
+
+export function reconDiffTypeText(type: string): string {
+  return RECON_DIFF_TYPE_TEXT[type] ?? type
+}
+
+export const RECON_DIFF_STATUS_TEXT: Record<string, string> = {
+  OPEN: '待处理',
+  RESOLVED: '已核对',
+}
+
+export function reconDiffStatusText(status: string): string {
+  return RECON_DIFF_STATUS_TEXT[status] ?? status
+}
+
+export const AUDIT_ACTION_TEXT: Record<string, string> = {
+  PRODUCT_PRICE_CHANGE: '商品改价',
+  PRODUCT_STATUS_CHANGE: '商品上下架',
+  STOCK_ADJUST: '库存调整',
+  ORDER_SHIP: '订单发货',
+  REFUND_APPROVE: '同意退款',
+  REFUND_REJECT: '驳回退款',
+}
+
+export function auditActionText(action: string): string {
+  return AUDIT_ACTION_TEXT[action] ?? action
 }
 
 export function roleText(role: Role | string): string {
@@ -64,6 +103,17 @@ export function userStatusText(status: UserStatus | string): string {
 export function paymentMethodText(method: string | null | undefined): string {
   if (method === 'WECHAT') return '微信支付'
   return '未支付'
+}
+
+export const PAYMENT_STATUS_TEXT: Record<string, string> = {
+  SUCCESS: '已入账',
+  EXCEPTION: '异常',
+  REFUNDED: '已退款',
+}
+
+export function paymentStatusText(status: string | null | undefined): string {
+  if (!status) return '—'
+  return PAYMENT_STATUS_TEXT[status] ?? status
 }
 
 /**

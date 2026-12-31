@@ -15,6 +15,10 @@ app:
     secret: ${JWT_SECRET:dev-only-jwt-secret-key-change-me-at-least-32-bytes}
   wechat:
     mock: ${WECHAT_MOCK:true}
+  sms:
+    mock: ${SMS_MOCK:true}
+  pay:
+    mock: ${PAY_MOCK:true}
 
 logging:
   level:
@@ -23,3 +27,10 @@ logging:
     # 禁止 MyBatis SQL 参数日志输出手机号等敏感值
     com.xiaofandianshang.mall.repository: INFO
     org.springframework.jdbc.datasource.init: INFO
+
+springdoc:
+  api-docs:
+    # dev 默认开启 OpenAPI 文档，可通过 OPENAPI_ENABLED=false 关闭
+    enabled: ${OPENAPI_ENABLED:true}
+  swagger-ui:
+    enabled: ${OPENAPI_ENABLED:true}

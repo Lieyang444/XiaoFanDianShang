@@ -21,12 +21,21 @@ public class Refund {
     private String reason;
     private String description;
     /**
-     * PENDING / APPROVED
+     * PENDING / REFUNDING / REFUNDED / REJECTED / FAILED
      */
     private String status;
     private String reply;
+    private String rejectReason;
+    private Long operatorId;
+    private LocalDateTime reviewedAt;
+    private String wxRefundId;
+    private String failReason;
+    private String failCode;
+    private Integer retryCount;
+    private String preRefundOrderStatus;
+    private LocalDateTime refundedAt;
     private LocalDateTime createdAt;
-    private LocalDateTime processedAt;
+    private LocalDateTime updatedAt;
 
     /**
      * 联表查询附加字段：买家用户名

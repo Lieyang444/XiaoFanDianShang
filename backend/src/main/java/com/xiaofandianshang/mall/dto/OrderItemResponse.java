@@ -3,10 +3,11 @@ package com.xiaofandianshang.mall.dto;
 public record OrderItemResponse(
         Long id,
         Long productId,
-        String productName,
+        String productTitle,
         String imageUrl,
-        Long priceCents,
-        Integer quantity,
+        Long unitPriceCents,
+        Integer qty,
+        Long subtotalCents,
         boolean reviewed
 ) {
 }

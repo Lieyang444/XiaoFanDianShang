@@ -49,7 +49,7 @@ class AuthServiceTest {
         wechatProperties.setMock(true);
         Clock clock = Clock.fixed(Instant.parse("2026-12-31T05:45:00Z"), ZoneId.of("Asia/Shanghai"));
         service = new AuthService(userMapper, passwordEncoder, jwtTokenProvider, wechatProperties,
-                new ObjectMapper(), clock);
+                new ObjectMapper(), clock, mock(SmsCodeService.class));
     }
 
     private User user(Long id, String username, String role, String status) {
@@ -188,7 +188,7 @@ class AuthServiceTest {
         wechatProperties.setAppid("app");
         wechatProperties.setSecret("secret");
         AuthService failing = new AuthService(userMapper, passwordEncoder, jwtTokenProvider, wechatProperties,
-                new ObjectMapper(), Clock.systemUTC()) {
+                new ObjectMapper(), Clock.systemUTC(), mock(SmsCodeService.class)) {
             @Override
             protected String requestWechatSession(String appid, String secret, String code) {
                 return "{\"errcode\":40029,\"errmsg\":\"invalid code\"}";
@@ -208,7 +208,7 @@ class AuthServiceTest {
         wechatProperties.setAppid("app");
         wechatProperties.setSecret("secret");
         AuthService failing = new AuthService(userMapper, passwordEncoder, jwtTokenProvider, wechatProperties,
-                new ObjectMapper(), Clock.systemUTC()) {
+                new ObjectMapper(), Clock.systemUTC(), mock(SmsCodeService.class)) {
             @Override
             protected String requestWechatSession(String appid, String secret, String code) throws Exception {
                 throw new java.io.IOException("network down");

@@ -1,5 +1,6 @@
-const { get } = require('../../utils/request')
+const { get, resolveImageUrl } = require('../../utils/request')
 const { formatPrice } = require('../../utils/format')
+const { reportExposure } = require('../../utils/funnel')
 
 Page({
   data: {
@@ -15,6 +16,7 @@ Page({
   },
 
   onLoad() {
+    this.exposedIds = {}
     this.loadCategories()
     this.loadProducts(true)
   },
@@ -54,9 +56,16 @@ Page({
       }
       const result = await get('/api/products', params)
       const items = (result.items || []).map((item) => Object.assign({}, item, {
-        priceText: formatPrice(item.priceCents)
+        priceText: formatPrice(item.priceCents),
+        imageUrl: resolveImageUrl(item.coverUrl)
       }))
       const merged = reset ? items : this.data.products.concat(items)
+      items.forEach((item, index) => {
+        if (!this.exposedIds[item.id]) {
+          this.exposedIds[item.id] = true
+          reportExposure(item.id, page * this.data.size + index)
+        }
+      })
       this.loadedOnce = true
       this.setData({
         products: merged,

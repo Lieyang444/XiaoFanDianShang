@@ -20,6 +20,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(token.value))
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
+  const isBuyer = computed(() => user.value?.role === 'BUYER')
 
   function persist(newToken: string, newUser: User) {
     token.value = newToken
@@ -36,6 +37,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(payload: authApi.LoginPayload) {
     const data = await authApi.login(payload)
+    persist(data.token, data.user)
+  }
+
+  async function loginWithPhone(payload: authApi.PhoneLoginPayload) {
+    const data = await authApi.phoneLogin(payload)
     persist(data.token, data.user)
   }
 
@@ -78,7 +84,9 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     isAuthenticated,
     isAdmin,
+    isBuyer,
     login,
+    loginWithPhone,
     ensureSession,
     refreshProfile,
     logout,

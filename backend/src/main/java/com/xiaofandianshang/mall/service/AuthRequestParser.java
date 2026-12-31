@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.xiaofandianshang.mall.dto.LoginRequest;
+import com.xiaofandianshang.mall.dto.PhoneLoginRequest;
+import com.xiaofandianshang.mall.dto.SmsCodeRequest;
 import com.xiaofandianshang.mall.dto.UpdateProfileRequest;
 import com.xiaofandianshang.mall.dto.WechatLoginRequest;
 import jakarta.servlet.http.HttpServletRequest;
@@ -138,6 +140,64 @@ public class AuthRequestParser {
         collectUnknownFields(body, allowed, errors);
         throwIfErrors(errors);
         return new WechatLoginRequest(code, nickname, avatarUrl);
+    }
+
+    public SmsCodeRequest parseSmsCode(HttpServletRequest request) {
+        ObjectNode body = readObject(request);
+        Map<String, String> errors = new LinkedHashMap<>();
+        Set<String> allowed = Set.of("phone");
+
+        String phone = parsePhoneField(body, errors);
+        collectUnknownFields(body, allowed, errors);
+        throwIfErrors(errors);
+        return new SmsCodeRequest(phone);
+    }
+
+    public PhoneLoginRequest parsePhoneLogin(HttpServletRequest request) {
+        ObjectNode body = readObject(request);
+        Map<String, String> errors = new LinkedHashMap<>();
+        Set<String> allowed = Set.of("phone", "code");
+
+        String phone = parsePhoneField(body, errors);
+
+        String code = null;
+        JsonNode codeNode = body.get("code");
+        if (codeNode == null || codeNode.isNull()) {
+            putError(errors, "code", "验证码不能为空");
+        } else if (!codeNode.isTextual()) {
+            putError(errors, "code", "验证码必须为字符串");
+        } else {
+            String stripped = codeNode.textValue().strip();
+            if (stripped.isEmpty()) {
+                putError(errors, "code", "验证码不能为空");
+            } else if (stripped.length() != 6 || !stripped.chars().allMatch(Character::isDigit)) {
+                putError(errors, "code", "验证码为 6 位数字");
+            } else {
+                code = stripped;
+            }
+        }
+
+        collectUnknownFields(body, allowed, errors);
+        throwIfErrors(errors);
+        return new PhoneLoginRequest(phone, code);
+    }
+
+    private String parsePhoneField(ObjectNode body, Map<String, String> errors) {
+        JsonNode phoneNode = body.get("phone");
+        if (phoneNode == null || phoneNode.isNull()) {
+            putError(errors, "phone", "手机号不能为空");
+            return null;
+        }
+        if (!phoneNode.isTextual()) {
+            putError(errors, "phone", "手机号必须为字符串");
+            return null;
+        }
+        String normalized = PhoneUtils.normalize(phoneNode.textValue());
+        if (normalized == null) {
+            putError(errors, "phone", SmsCodeService.INVALID_PHONE_MESSAGE);
+            return null;
+        }
+        return normalized;
     }
 
     public UpdateProfileRequest parseUpdateProfile(HttpServletRequest request) {

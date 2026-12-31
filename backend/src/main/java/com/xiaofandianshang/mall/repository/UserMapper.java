@@ -24,6 +24,9 @@ public interface UserMapper {
     @Select("SELECT " + COLUMNS + " FROM users WHERE id = #{id}")
     User findById(@Param("id") Long id);
 
+    @Select("SELECT " + COLUMNS + " FROM users WHERE role = 'BUYER' AND phone = #{phone} ORDER BY id ASC")
+    List<User> findBuyersByPhone(@Param("phone") String phone);
+
     @Select("SELECT " + COLUMNS + " FROM users ORDER BY id ASC")
     List<User> findAll();
 

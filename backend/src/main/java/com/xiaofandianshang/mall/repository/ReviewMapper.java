@@ -1,6 +1,8 @@
 package com.xiaofandianshang.mall.repository;
 
 import com.xiaofandianshang.mall.entity.Review;
+import com.xiaofandianshang.mall.entity.ReviewImage;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -13,7 +15,7 @@ import java.util.List;
 public interface ReviewMapper {
 
     String COLUMNS = "r.id, r.order_id, r.order_item_id, r.user_id, r.product_id, r.rating, r.content, r.created_at, " +
-            "u.nickname AS nickname, p.name AS product_name, p.image_url AS product_image_url";
+            "u.nickname AS nickname, p.title AS product_name, p.cover_url AS product_image_url";
 
     @Insert("INSERT INTO reviews (order_id, order_item_id, user_id, product_id, rating, content) " +
             "VALUES (#{orderId}, #{orderItemId}, #{userId}, #{productId}, #{rating}, #{content})")
@@ -40,6 +42,25 @@ public interface ReviewMapper {
 
     @Select("SELECT COUNT(*) FROM reviews WHERE product_id = #{productId}")
     long countByProductId(@Param("productId") Long productId);
+
+    @Select("SELECT id, order_id, order_item_id, user_id, product_id, rating, content, created_at FROM reviews WHERE id = #{id}")
+    Review findById(@Param("id") Long id);
+
+    @Delete("DELETE FROM reviews WHERE id = #{id}")
+    int deleteById(@Param("id") Long id);
+
+    @Insert("INSERT INTO review_images (review_id, url, sort_order) VALUES (#{reviewId}, #{url}, #{sortOrder})")
+    int insertImage(@Param("reviewId") Long reviewId, @Param("url") String url, @Param("sortOrder") int sortOrder);
+
+    @Select("<script>" +
+            "SELECT id, review_id, url, sort_order FROM review_images WHERE review_id IN " +
+            "<foreach collection='reviewIds' item='id' open='(' separator=',' close=')'>#{id}</foreach> " +
+            "ORDER BY review_id ASC, sort_order ASC, id ASC" +
+            "</script>")
+    List<ReviewImage> findImagesByReviewIds(@Param("reviewIds") List<Long> reviewIds);
+
+    @Delete("DELETE FROM review_images WHERE review_id = #{reviewId}")
+    int deleteImagesByReviewId(@Param("reviewId") Long reviewId);
 
     @Select("<script>" +
             "SELECT order_item_id FROM reviews WHERE order_item_id IN " +

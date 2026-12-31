@@ -64,9 +64,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/files/avatars/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/files/products/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/files/reviews/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/posts/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/payments/wechat/notify").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/refunds/wechat/notify").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/users/**", "/api/addresses/**", "/api/orders/**",
-                                "/api/refunds/**", "/api/reviews/**").authenticated()
+                                "/api/refunds/**", "/api/reviews/**", "/api/posts/**").authenticated()
                         .requestMatchers("/error").permitAll()
                         // 未匹配的路径交由 MVC 抛出 NoHandlerFoundException，由全局异常处理返回 404 ROUTE_NOT_FOUND
                         .anyRequest().permitAll())

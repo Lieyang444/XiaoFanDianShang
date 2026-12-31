@@ -42,6 +42,12 @@
   min-width: 0;
 }
 
+.sold-out-tip {
+  color: #e64340;
+  font-size: 24rpx;
+  margin-top: 4rpx;
+}
+
 .quantity-row {
   display: flex;
   justify-content: space-between;

@@ -34,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
     private static final Set<String> AUTH_POST_PATHS = Set.of(
-            "/api/auth/login", "/api/auth/wechat-login");
+            "/api/auth/login", "/api/auth/wechat-login", "/api/auth/sms-code", "/api/auth/phone-login");
 
     private final JwtTokenProvider jwtTokenProvider;
     private final UserMapper userMapper;
@@ -145,11 +145,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (HttpMethod.OPTIONS.matches(method) || "/error".equals(path) || path.startsWith("/api/auth/")) {
             return true;
         }
+        if (HttpMethod.POST.matches(method)
+                && ("/api/payments/wechat/notify".equals(path) || "/api/refunds/wechat/notify".equals(path))) {
+            return true;
+        }
         if (!HttpMethod.GET.matches(method)) {
             return false;
         }
         return path.startsWith("/api/products") || path.startsWith("/api/categories")
-                || path.startsWith("/api/files/avatars");
+                || path.startsWith("/api/files/avatars") || path.startsWith("/api/files/products")
+                || path.startsWith("/api/files/reviews")
+                || path.startsWith("/api/posts")
+                || path.startsWith("/v3/api-docs") || path.startsWith("/swagger-ui");
     }
 
     private void authenticate(HttpServletRequest request, User user) {

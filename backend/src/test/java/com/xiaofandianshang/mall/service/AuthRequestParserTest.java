@@ -144,4 +144,37 @@ class AuthRequestParserTest {
         HttpServletRequest request = jsonRequest("{}");
         assertEquals("/api/auth/login", request.getRequestURI());
     }
+
+    @Test
+    void parsesSmsCodeAndPhoneLoginWithStrictValidation() {
+        assertEquals("13800000000", parser.parseSmsCode(jsonRequest("{\"phone\":\" 13800000000 \"}")).phone());
+
+        BusinessException badPhone = assertThrows(BusinessException.class,
+                () -> parser.parseSmsCode(jsonRequest("{\"phone\":\"12345\"}")));
+        assertTrue(badPhone.getFieldErrors().containsKey("phone"));
+        BusinessException missingPhone = assertThrows(BusinessException.class,
+                () -> parser.parseSmsCode(jsonRequest("{}")));
+        assertTrue(missingPhone.getFieldErrors().containsKey("phone"));
+        BusinessException extra = assertThrows(BusinessException.class,
+                () -> parser.parseSmsCode(jsonRequest("{\"phone\":\"13800000000\",\"code\":\"123456\"}")));
+        assertTrue(extra.getFieldErrors().containsKey("code"));
+
+        var login = parser.parsePhoneLogin(jsonRequest("{\"phone\":\"13800000000\",\"code\":\" 123456 \"}"));
+        assertEquals("13800000000", login.phone());
+        assertEquals("123456", login.code());
+
+        BusinessException badCode = assertThrows(BusinessException.class,
+                () -> parser.parsePhoneLogin(jsonRequest("{\"phone\":\"13800000000\",\"code\":\"12345\"}")));
+        assertTrue(badCode.getFieldErrors().containsKey("code"));
+        BusinessException nonDigit = assertThrows(BusinessException.class,
+                () -> parser.parsePhoneLogin(jsonRequest("{\"phone\":\"13800000000\",\"code\":\"abcdef\"}")));
+        assertTrue(nonDigit.getFieldErrors().containsKey("code"));
+        BusinessException missingCode = assertThrows(BusinessException.class,
+                () -> parser.parsePhoneLogin(jsonRequest("{\"phone\":\"13800000000\"}")));
+        assertTrue(missingCode.getFieldErrors().containsKey("code"));
+        BusinessException bothBad = assertThrows(BusinessException.class,
+                () -> parser.parsePhoneLogin(jsonRequest("{\"phone\":\"x\",\"code\":null}")));
+        assertTrue(bothBad.getFieldErrors().containsKey("phone"));
+        assertTrue(bothBad.getFieldErrors().containsKey("code"));
+    }
 }

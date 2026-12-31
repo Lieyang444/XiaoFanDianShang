@@ -16,6 +16,8 @@ app:
     mock: ${WECHAT_MOCK:false}
     appid: ${WECHAT_APPID:}
     secret: ${WECHAT_SECRET:}
+  pay:
+    mock: ${PAY_MOCK:false}
 
 logging:
   level:

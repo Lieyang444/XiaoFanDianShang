@@ -1,5 +1,5 @@
-const { get, post, generateIdempotencyKey } = require('../../utils/request')
-const { formatPrice, formatDateTime, orderStatusText } = require('../../utils/format')
+const { get, post, generateIdempotencyKey, resolveImageUrl } = require('../../utils/request')
+const { formatPrice, formatDateTime, orderStatusText, refundStatusText } = require('../../utils/format')
 
 Page({
   data: {
@@ -7,7 +7,11 @@ Page({
     order: null,
     totalText: '',
     statusText: '',
+    expiresText: '',
+    paymentText: '',
     times: [],
+    refunds: [],
+    shippingText: '',
     canPay: false,
     canCancel: false,
     canConfirm: false,
@@ -32,15 +36,35 @@ Page({
     try {
       const order = await get('/api/orders/' + this.data.orderNo)
       this.applyOrder(order)
+      this.loadRefunds()
     } catch (error) {
       wx.showToast({ title: error.message, icon: 'none' })
+    }
+  },
+
+  async loadRefunds() {
+    try {
+      const refunds = await get('/api/refunds/mine', { orderNo: this.data.orderNo })
+      this.setData({
+        refunds: (refunds || []).map((item) => Object.assign({}, item, {
+          amountText: formatPrice(item.amountCents),
+          statusText: refundStatusText(item.status),
+          createdAtText: formatDateTime(item.createdAt),
+          reviewedAtText: formatDateTime(item.reviewedAt),
+          refundedAtText: formatDateTime(item.refundedAt)
+        }))
+      })
+    } catch (error) {
+      this.setData({ refunds: [] })
     }
   },
 
   applyOrder(order) {
     const status = order.status
     const items = (order.items || []).map((entry) => Object.assign({}, entry, {
-      priceText: formatPrice(entry.priceCents)
+      priceText: formatPrice(entry.unitPriceCents),
+      subtotalText: formatPrice(entry.subtotalCents),
+      imageUrl: resolveImageUrl(entry.imageUrl)
     }))
     const item = items.length > 0 ? items[0] : null
     order = Object.assign({}, order, { items: items })
@@ -52,10 +76,21 @@ Page({
       { label: '取消时间', value: formatDateTime(order.cancelledAt) },
       { label: '退款时间', value: formatDateTime(order.refundedAt) }
     ].filter((entry) => entry.value)
+    const payment = order.payment
+    const paymentText = payment
+      ? (payment.payChannel || 'WECHAT') + ' · ' + formatPrice(order.totalAmountCents) +
+        ' · ' + formatDateTime(payment.paidAt) + ' · 交易号 ' + payment.transactionId
+      : ''
+    const shippingText = order.shippingCompany || order.shippingNo
+      ? (order.shippingCompany || '-') + ' / ' + (order.shippingNo || '-')
+      : ''
     this.setData({
       order: order,
       totalText: formatPrice(order.totalAmountCents),
       statusText: orderStatusText(status),
+      expiresText: formatDateTime(order.expiresAt),
+      paymentText: paymentText,
+      shippingText: shippingText,
       times: times,
       canPay: status === 'PENDING_PAY',
       canCancel: status === 'PENDING_PAY',

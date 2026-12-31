@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="服饰鞋包">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0e6"/>
+      <stop offset="1" stop-color="#ffd0b3"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#g2)"/>
+  <circle cx="120" cy="110" r="110" fill="#ffffff" opacity="0.5"/>
+  <path d="M300 150c-40 0-72 22-90 56l-70 42 24 56 52-22v146h168V282l52 22 24-56-70-42c-18-34-50-56-90-56z" fill="#ff6a3d" opacity="0.85"/>
+  <path d="M252 206c16 22 30 30 48 30s32-8 48-30" fill="none" stroke="#fff3ec" stroke-width="14" stroke-linecap="round"/>
+  <text x="300" y="548" text-anchor="middle" fill="#b3542f" font-size="40" font-weight="700" font-family="Arial, 'Microsoft YaHei', sans-serif">服饰鞋包</text>
+</svg>

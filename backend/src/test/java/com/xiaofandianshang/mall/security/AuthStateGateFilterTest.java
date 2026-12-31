@@ -155,6 +155,74 @@ class AuthStateGateFilterTest {
     }
 
     @Test
+    void smsCodeAndPhoneLoginAreAllowedAuthPostPathsWithoutIdempotencyKey() throws Exception {
+        for (String path : new String[] {"/api/auth/sms-code", "/api/auth/phone-login"}) {
+            MockHttpServletResponse post = run(request("POST", path));
+            assertEquals(200, post.getStatus());
+
+            MockHttpServletResponse get = run(request("GET", path));
+            assertEquals(405, get.getStatus());
+            assertEquals("POST", get.getHeader("Allow"));
+        }
+    }
+
+    @Test
+    void postsGetIsPublicButPostsWritesAreGatedAndNeedIdempotencyKey() throws Exception {
+        MockHttpServletRequest read = request("GET", "/api/posts");
+        withToken(read, user(UserStatus.ACTIVE));
+        MockHttpServletResponse readResponse = run(read);
+        assertEquals(200, readResponse.getStatus());
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest lockedRead = request("GET", "/api/posts/1");
+        withToken(lockedRead, user(UserStatus.LOCKED));
+        MockHttpServletResponse lockedReadResponse = run(lockedRead);
+        assertEquals(200, lockedReadResponse.getStatus());
+        assertEquals(null, SecurityContextHolder.getContext().getAuthentication());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest lockedWrite = request("POST", "/api/posts");
+        withToken(lockedWrite, user(UserStatus.LOCKED));
+        MockHttpServletResponse lockedWriteResponse = run(lockedWrite);
+        assertEquals(423, lockedWriteResponse.getStatus());
+        assertEquals("ACCOUNT_LOCKED",
+                objectMapper.readTree(lockedWriteResponse.getContentAsString()).path("error").path("code").asText());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest activeWrite = request("POST", "/api/posts");
+        withToken(activeWrite, user(UserStatus.ACTIVE));
+        MockHttpServletResponse activeWriteResponse = run(activeWrite);
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals(400, activeWriteResponse.getStatus());
+        assertEquals("IDEMPOTENCY_KEY_REQUIRED",
+                objectMapper.readTree(activeWriteResponse.getContentAsString()).path("error").path("code").asText());
+    }
+
+    @Test
+    void refundNotifyIsPublicPostWithoutIdempotencyAndFunnelEventsRequireAuthAndIdempotency() throws Exception {
+        MockHttpServletRequest notify = request("POST", "/api/refunds/wechat/notify");
+        MockHttpServletResponse notifyResponse = run(notify);
+        assertEquals(200, notifyResponse.getStatus());
+        assertEquals(null, SecurityContextHolder.getContext().getAuthentication());
+
+        MockHttpServletRequest lockedNotify = request("POST", "/api/refunds/wechat/notify");
+        withToken(lockedNotify, user(UserStatus.LOCKED));
+        MockHttpServletResponse lockedResponse = run(lockedNotify);
+        assertEquals(200, lockedResponse.getStatus());
+        assertEquals(null, SecurityContextHolder.getContext().getAuthentication());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest funnel = request("POST", "/api/funnel-events");
+        withToken(funnel, user(UserStatus.ACTIVE));
+        MockHttpServletResponse funnelResponse = run(funnel);
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals(400, funnelResponse.getStatus());
+        assertEquals("IDEMPOTENCY_KEY_REQUIRED",
+                objectMapper.readTree(funnelResponse.getContentAsString()).path("error").path("code").asText());
+    }
+
+    @Test
     void publicAvatarPathIgnoresInvalidAndLockedTokens() throws Exception {
         MockHttpServletRequest badToken = request("GET", "/api/files/avatars/550e8400-e29b-41d4-a716-446655440000.png");
         badToken.addHeader("Authorization", "Bearer not-a-token");
@@ -166,5 +234,32 @@ class AuthStateGateFilterTest {
         withToken(lockedToken, user(UserStatus.LOCKED));
         MockHttpServletResponse lockedResponse = run(lockedToken);
         assertEquals(200, lockedResponse.getStatus());
+    }
+
+    @Test
+    void reviewImageReadsArePublicButReviewWritesNeedAuthAndIdempotencyKey() throws Exception {
+        MockHttpServletRequest lockedRead = request("GET", "/api/files/reviews/550e8400-e29b-41d4-a716-446655440000.png");
+        withToken(lockedRead, user(UserStatus.LOCKED));
+        MockHttpServletResponse readResponse = run(lockedRead);
+        assertEquals(200, readResponse.getStatus());
+        assertEquals(null, SecurityContextHolder.getContext().getAuthentication());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest uploadWithoutKey = request("POST", "/api/reviews/images");
+        uploadWithoutKey.setContentType("multipart/form-data; boundary=----x");
+        withToken(uploadWithoutKey, user(UserStatus.ACTIVE));
+        MockHttpServletResponse uploadResponse = run(uploadWithoutKey);
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+        assertEquals(400, uploadResponse.getStatus());
+        assertEquals("IDEMPOTENCY_KEY_REQUIRED",
+                objectMapper.readTree(uploadResponse.getContentAsString()).path("error").path("code").asText());
+
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest lockedDelete = request("DELETE", "/api/reviews/1");
+        withToken(lockedDelete, user(UserStatus.LOCKED));
+        MockHttpServletResponse lockedDeleteResponse = run(lockedDelete);
+        assertEquals(423, lockedDeleteResponse.getStatus());
+        assertEquals("ACCOUNT_LOCKED",
+                objectMapper.readTree(lockedDeleteResponse.getContentAsString()).path("error").path("code").asText());
     }
 }
