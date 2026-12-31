@@ -15,6 +15,10 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
   mvc:
     throw-exception-if-no-handler-found: true
   web:
@@ -38,3 +42,6 @@ app:
     mock: ${WECHAT_MOCK:false}
     appid: ${WECHAT_APPID:}
     secret: ${WECHAT_SECRET:}
+  upload:
+    # 头像等上传文件根目录；相对运行目录解析（从 backend/ 启动即 backend/uploads，已 gitignore），生产通过 APP_UPLOAD_DIR 配置
+    dir: ${APP_UPLOAD_DIR:uploads}

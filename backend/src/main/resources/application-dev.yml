@@ -20,4 +20,6 @@ logging:
   level:
     root: INFO
     com.xiaofandianshang.mall: DEBUG
+    # 禁止 MyBatis SQL 参数日志输出手机号等敏感值
+    com.xiaofandianshang.mall.repository: INFO
     org.springframework.jdbc.datasource.init: INFO

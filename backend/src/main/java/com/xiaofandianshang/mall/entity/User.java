@@ -25,6 +25,14 @@ public class User {
     private String nickname;
     private String email;
     /**
+     * 头像地址（本站 /api/files/avatars/... 或外部 http(s) URL），可空。
+     */
+    private String avatarUrl;
+    /**
+     * 已绑定履约手机号（11 位大陆手机号明文，仅用于内部与脱敏输出，禁止进入日志）。
+     */
+    private String phone;
+    /**
      * BUYER=买家 ADMIN=运营
      */
     private String role;

@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
     openid VARCHAR(64) NULL,
     nickname VARCHAR(64) NOT NULL,
     email VARCHAR(254) NULL,
+    avatar_url VARCHAR(512) NULL,
+    phone VARCHAR(20) NULL,
     role VARCHAR(32) NOT NULL DEFAULT 'BUYER' COMMENT 'BUYER=买家 ADMIN=运营',
     status VARCHAR(32) NOT NULL DEFAULT 'active' COMMENT 'active/locked/deleted',
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

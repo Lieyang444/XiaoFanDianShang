@@ -13,7 +13,7 @@ import java.util.List;
 @Mapper
 public interface UserMapper {
 
-    String COLUMNS = "id, username, password_hash, openid, nickname, email, role, status, created_at";
+    String COLUMNS = "id, username, password_hash, openid, nickname, email, avatar_url, phone, role, status, created_at";
 
     @Select("SELECT " + COLUMNS + " FROM users WHERE username = #{username}")
     User findByUsername(@Param("username") String username);
@@ -30,13 +30,19 @@ public interface UserMapper {
     @Select("SELECT COUNT(*) FROM users")
     long count();
 
-    @Insert("INSERT INTO users (username, password_hash, openid, nickname, email, role, status, created_at) "
-            + "VALUES (#{username}, #{passwordHash}, #{openid}, #{nickname}, #{email}, #{role}, #{status}, #{createdAt})")
+    @Insert("INSERT INTO users (username, password_hash, openid, nickname, email, avatar_url, phone, role, status, created_at) "
+            + "VALUES (#{username}, #{passwordHash}, #{openid}, #{nickname}, #{email}, #{avatarUrl}, #{phone}, #{role}, #{status}, #{createdAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(User user);
 
     @Update("UPDATE users SET nickname = #{nickname} WHERE id = #{id}")
     int updateNickname(@Param("id") Long id, @Param("nickname") String nickname);
+
+    @Update("UPDATE users SET avatar_url = #{avatarUrl} WHERE id = #{id}")
+    int updateAvatar(@Param("id") Long id, @Param("avatarUrl") String avatarUrl);
+
+    @Update("UPDATE users SET phone = #{phone} WHERE id = #{id}")
+    int updatePhone(@Param("id") Long id, @Param("phone") String phone);
 
     @Update("UPDATE users SET role = #{role} WHERE id = #{id}")
     int updateRole(@Param("id") Long id, @Param("role") String role);

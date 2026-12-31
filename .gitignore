@@ -48,3 +48,7 @@ playwright/.cache/
 
 # 开发环境外部邮件目录（验证码邮件模拟收件箱）
 backend/dev-mail/
+
+# 上传文件（头像等本地存储）
+backend/uploads/
+uploads/
