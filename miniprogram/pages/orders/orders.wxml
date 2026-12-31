@@ -1,0 +1,37 @@
+<view class="container">
+  <view class="tabs">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="tab {{activeStatus === item.key ? 'tab--active' : ''}}"
+      data-status="{{item.key}}"
+      bindtap="switchTab"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{!loading && orders.length === 0}}" class="empty">
+    <view>暂无订单</view>
+    <button class="btn-ghost empty-btn" bindtap="goHome">去逛逛</button>
+  </view>
+
+  <view
+    wx:for="{{orders}}"
+    wx:key="orderNo"
+    class="card order-card"
+    data-order-no="{{item.orderNo}}"
+    bindtap="goDetail"
+  >
+    <view class="order-head">
+      <text class="muted order-no">{{item.orderNo}}</text>
+      <text class="tag">{{item.statusText}}</text>
+    </view>
+    <view wx:for="{{item.items}}" wx:for-item="product" wx:key="id" class="order-product">
+      <text>{{product.productName}}</text>
+      <text class="muted"> × {{product.quantity}}</text>
+    </view>
+    <view class="order-foot">
+      <text class="muted">{{item.createdAtText}}</text>
+      <text class="price">{{item.totalText}}</text>
+    </view>
+  </view>
+</view>

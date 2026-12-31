@@ -1,0 +1,23 @@
+<view class="container">
+  <view wx:if="{{!loading && refunds.length === 0}}" class="empty">暂无退款记录</view>
+
+  <view
+    wx:for="{{refunds}}"
+    wx:key="refundNo"
+    class="card refund-card"
+    data-order-no="{{item.orderNo}}"
+    bindtap="goOrder"
+  >
+    <view class="refund-head">
+      <text class="muted refund-no">{{item.refundNo}}</text>
+      <text class="tag">{{item.statusText}}</text>
+    </view>
+    <view>订单号：{{item.orderNo}}</view>
+    <view>退款金额：<text class="price">{{item.amountText}}</text></view>
+    <view class="muted">原因：{{item.reason}}</view>
+    <view wx:if="{{item.description}}" class="muted">描述：{{item.description}}</view>
+    <view wx:if="{{item.reply}}" class="muted">回复：{{item.reply}}</view>
+    <view class="muted">申请时间：{{item.createdAtText}}</view>
+    <view wx:if="{{item.processedAtText}}" class="muted">处理时间：{{item.processedAtText}}</view>
+  </view>
+</view>

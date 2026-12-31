@@ -1,0 +1,8 @@
+{
+  "server": { "host": "127.0.0.1", "port": 3000 },
+  "storage": { "databasePath": "resources/data/todo.sqlite" },
+  "auth": { "mode": "local-loopback", "localOwnerId": "local-owner" },
+  "rateLimit": { "readPerMinute": 120, "writePerMinute": 30 },
+  "quota": { "maxRecords": 10000 },
+  "idempotency": { "ttlMs": 86400000, "inProgressWaitMs": 2000 }
+}

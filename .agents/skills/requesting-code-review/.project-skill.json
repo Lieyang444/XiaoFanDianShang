@@ -1,0 +1,5 @@
+{
+  "generated": true,
+  "source": "skills/requesting-code-review",
+  "generator": "scripts/sync-skills.mjs"
+}

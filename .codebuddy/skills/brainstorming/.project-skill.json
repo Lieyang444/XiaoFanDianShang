@@ -1,0 +1,5 @@
+{
+  "generated": true,
+  "source": "skills/brainstorming",
+  "generator": "scripts/sync-skills.mjs"
+}

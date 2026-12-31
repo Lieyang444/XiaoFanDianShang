@@ -1,0 +1,11 @@
+.refund-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10rpx;
+}
+
+.refund-no {
+  word-break: break-all;
+  max-width: 440rpx;
+}

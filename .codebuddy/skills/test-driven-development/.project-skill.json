@@ -1,0 +1,5 @@
+{
+  "generated": true,
+  "source": "skills/test-driven-development",
+  "generator": "scripts/sync-skills.mjs"
+}

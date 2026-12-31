@@ -1,0 +1,5 @@
+{
+  "generated": true,
+  "source": "skills/verification-before-completion",
+  "generator": "scripts/sync-skills.mjs"
+}

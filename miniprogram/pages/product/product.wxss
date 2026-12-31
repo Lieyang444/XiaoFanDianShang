@@ -1,0 +1,52 @@
+.detail-image {
+  width: 100%;
+  height: 560rpx;
+  border-radius: 16rpx;
+  background: #f0f0f0;
+  margin-bottom: 20rpx;
+}
+
+.detail-price {
+  font-size: 44rpx;
+}
+
+.detail-name {
+  font-size: 34rpx;
+  font-weight: 600;
+  margin: 12rpx 0;
+}
+
+.section-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.detail-desc {
+  color: #666666;
+  white-space: pre-wrap;
+}
+
+.review-item {
+  border-top: 1rpx solid #f0f0f0;
+  padding: 16rpx 0;
+}
+
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.review-content {
+  margin: 8rpx 0;
+}
+
+.buy-btn {
+  margin-top: 12rpx;
+}
+
+.loading-text {
+  text-align: center;
+  padding: 60rpx 0;
+}

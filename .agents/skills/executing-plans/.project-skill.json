@@ -1,0 +1,5 @@
+{
+  "generated": true,
+  "source": "skills/executing-plans",
+  "generator": "scripts/sync-skills.mjs"
+}

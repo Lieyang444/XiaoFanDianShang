@@ -1,0 +1,24 @@
+<view class="container">
+  <view wx:if="{{order}}" class="card">
+    <view class="muted">订单号</view>
+    <view class="order-no">{{order.orderNo}}</view>
+    <view class="muted">订单状态：{{statusText}}</view>
+    <view class="amount-row">
+      <text>应付金额</text>
+      <text class="price amount">{{totalText}}</text>
+    </view>
+    <view class="pay-method">支付方式：微信支付</view>
+  </view>
+
+  <block wx:if="{{order && order.status === 'PENDING_PAY'}}">
+    <button class="btn-primary" loading="{{paying}}" bindtap="pay">确认支付</button>
+    <view class="btn-row">
+      <button class="btn-ghost" bindtap="goDetail">稍后支付</button>
+      <button class="btn-ghost" bindtap="cancelOrder">取消订单</button>
+    </view>
+  </block>
+
+  <block wx:if="{{order && order.status !== 'PENDING_PAY'}}">
+    <button class="btn-primary" bindtap="goDetail">查看订单详情</button>
+  </block>
+</view>

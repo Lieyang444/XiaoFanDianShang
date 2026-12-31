@@ -1,0 +1,51 @@
+<view class="container">
+  <view class="card search-card">
+    <input
+      class="input search-input"
+      placeholder="搜索商品名称"
+      value="{{keyword}}"
+      confirm-type="search"
+      bindinput="onKeywordInput"
+      bindconfirm="onSearch"
+    />
+    <view class="search-btn" bindtap="onSearch">搜索</view>
+  </view>
+
+  <scroll-view class="category-scroll" scroll-x="true">
+    <view
+      class="category-item {{activeCategoryId === null ? 'category-item--active' : ''}}"
+      data-id="{{''}}"
+      bindtap="onSelectCategory"
+    >全部</view>
+    <view
+      wx:for="{{categories}}"
+      wx:key="id"
+      class="category-item {{activeCategoryId === item.id ? 'category-item--active' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="onSelectCategory"
+    >{{item.name}}</view>
+  </scroll-view>
+
+  <view wx:if="{{products.length === 0 && !loading}}" class="empty">暂无商品</view>
+
+  <view
+    wx:for="{{products}}"
+    wx:key="id"
+    class="card product-card"
+    data-id="{{item.id}}"
+    bindtap="goProduct"
+  >
+    <image wx:if="{{item.imageUrl}}" class="product-image" src="{{item.imageUrl}}" mode="aspectFill" />
+    <view class="product-info">
+      <view class="product-name">{{item.name}}</view>
+      <view class="muted">{{item.categoryName || '未分类'}} · 库存 {{item.stock}}</view>
+      <view class="product-footer">
+        <text class="price product-price">{{item.priceText}}</text>
+        <text class="muted">销量 {{item.sales}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="muted loading-text">加载中...</view>
+  <view wx:if="{{finished && products.length > 0}}" class="muted loading-text">没有更多了</view>
+</view>

@@ -1,0 +1,21 @@
+.order-no {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin: 8rpx 0 16rpx;
+  word-break: break-all;
+}
+
+.amount-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 24rpx 0 12rpx;
+}
+
+.amount {
+  font-size: 44rpx;
+}
+
+.pay-method {
+  color: #666666;
+}

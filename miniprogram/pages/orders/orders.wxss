@@ -1,0 +1,51 @@
+.tabs {
+  display: flex;
+  background: #ffffff;
+  border-radius: 12rpx;
+  margin-bottom: 20rpx;
+  overflow: hidden;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 18rpx 0;
+  font-size: 26rpx;
+  color: #666666;
+}
+
+.tab--active {
+  color: #ff5000;
+  font-weight: 600;
+  border-bottom: 4rpx solid #ff5000;
+}
+
+.order-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.order-no {
+  word-break: break-all;
+  max-width: 440rpx;
+}
+
+.order-product {
+  padding: 6rpx 0;
+}
+
+.order-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12rpx;
+  border-top: 1rpx solid #f0f0f0;
+  padding-top: 12rpx;
+}
+
+.empty-btn {
+  width: 220rpx;
+  margin: 24rpx auto 0;
+}

@@ -1,0 +1,55 @@
+.address-card {
+  margin-top: 20rpx;
+}
+
+.address-head {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 8rpx;
+}
+
+.address-name {
+  font-weight: 600;
+}
+
+.address-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 32rpx;
+  margin-top: 16rpx;
+  border-top: 1rpx solid #f0f0f0;
+  padding-top: 12rpx;
+}
+
+.action-link {
+  color: #ff5000;
+  font-size: 26rpx;
+}
+
+.action-link--danger {
+  color: #999999;
+}
+
+.form-card {
+  margin-top: 20rpx;
+}
+
+.form-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 120rpx;
+  box-sizing: border-box;
+}
+
+.switch-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8rpx 0;
+}

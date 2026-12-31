@@ -1,0 +1,30 @@
+<view class="container">
+  <view class="card profile-card">
+    <view wx:if="{{user}}" class="profile-info">
+      <view class="nickname">{{user.nickname}}</view>
+      <view class="muted">账号：{{user.username}}</view>
+    </view>
+    <view wx:else class="profile-info">
+      <view class="nickname">未登录</view>
+      <view class="muted">使用微信登录后即可下单、查看订单与退款</view>
+    </view>
+    <button wx:if="{{!user}}" class="btn-primary login-btn" loading="{{loggingIn}}" bindtap="handleLogin">微信登录</button>
+  </view>
+
+  <view class="card menu-card">
+    <view class="menu-item" bindtap="goOrders">
+      <text>我的订单</text>
+      <text class="muted">›</text>
+    </view>
+    <view class="menu-item" bindtap="goRefunds">
+      <text>退款记录</text>
+      <text class="muted">›</text>
+    </view>
+    <view class="menu-item" bindtap="goAddress">
+      <text>收货地址</text>
+      <text class="muted">›</text>
+    </view>
+  </view>
+
+  <button wx:if="{{user}}" class="btn-ghost" bindtap="handleLogout">退出登录</button>
+</view>

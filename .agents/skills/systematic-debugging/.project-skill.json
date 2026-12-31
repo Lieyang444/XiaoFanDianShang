@@ -1,0 +1,5 @@
+{
+  "generated": true,
+  "source": "skills/systematic-debugging",
+  "generator": "scripts/sync-skills.mjs"
+}

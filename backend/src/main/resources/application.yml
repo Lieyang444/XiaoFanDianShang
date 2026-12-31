@@ -1,0 +1,40 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: xiaofandianshang-mall
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    throw-exception-if-no-handler-found: true
+  web:
+    resources:
+      add-mappings: false
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+  type-aliases-package: com.xiaofandianshang.mall.entity
+
+app:
+  jwt:
+    # HS256 密钥至少 32 字节；生产环境通过环境变量 JWT_SECRET 注入
+    expiration-ms: 86400000
+  cors:
+    # 仅允许配置的前端来源；多个来源用英文逗号分隔
+    allowed-origins: http://localhost:5173
+  wechat:
+    # dev 默认 mock；生产通过环境变量提供真实小程序 AppID/Secret
+    mock: ${WECHAT_MOCK:false}
+    appid: ${WECHAT_APPID:}
+    secret: ${WECHAT_SECRET:}

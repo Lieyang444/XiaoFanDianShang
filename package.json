@@ -1,0 +1,36 @@
+{
+  "name": "xiaofandianshang",
+  "version": "0.1.0",
+  "private": true,
+  "description": "XiaoFanDianShang — 以 Harness + OpenSpec + Superpowers 驱动的 AI Coding 项目",
+  "type": "module",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "openspec": "openspec",
+    "openspec:validate": "openspec validate --all --strict --no-interactive",
+    "openspec:update": "openspec update",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/todo/server.js",
+    "test:e2e": "playwright test",
+    "test:e2e:desktop": "playwright test --project=desktop",
+    "test:e2e:mobile": "playwright test --project=mobile"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fission-ai/openspec": "2.5.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "ajv": "^8.21.0",
+    "eslint": "^10.17.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2"
+  }
+}

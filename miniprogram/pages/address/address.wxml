@@ -1,0 +1,38 @@
+<view class="container">
+  <button class="btn-primary" bindtap="openCreate">+ 新增收货地址</button>
+
+  <view wx:if="{{!formVisible && addresses.length === 0}}" class="empty">暂无收货地址</view>
+
+  <view wx:for="{{addresses}}" wx:key="id" class="card address-card">
+    <view class="address-head">
+      <text class="address-name">{{item.receiverName}}</text>
+      <text class="muted">{{item.phone}}</text>
+      <text wx:if="{{item.isDefault === 1}}" class="tag">默认</text>
+    </view>
+    <view class="muted">{{item.region}} {{item.detailAddress}}</view>
+    <view class="address-actions">
+      <view class="action-link" data-id="{{item.id}}" bindtap="openEdit">编辑</view>
+      <view class="action-link action-link--danger" data-id="{{item.id}}" bindtap="deleteAddress">删除</view>
+    </view>
+  </view>
+
+  <view wx:if="{{formVisible}}" class="card form-card">
+    <view class="form-title">{{editingId ? '编辑地址' : '新增地址'}}</view>
+    <view class="field-label">收货人</view>
+    <input class="input" value="{{receiverName}}" bindinput="onReceiverInput" placeholder="请输入收货人姓名" />
+    <view class="field-label">手机号</view>
+    <input class="input" value="{{phone}}" bindinput="onPhoneInput" placeholder="请输入手机号" />
+    <view class="field-label">所在地区</view>
+    <input class="input" value="{{region}}" bindinput="onRegionInput" placeholder="省 / 市 / 区" />
+    <view class="field-label">详细地址</view>
+    <textarea class="input textarea" value="{{detailAddress}}" bindinput="onDetailInput" placeholder="街道、门牌号等" />
+    <view class="switch-row">
+      <text>设为默认地址</text>
+      <switch checked="{{isDefault}}" bindchange="onDefaultChange" color="#ff5000" />
+    </view>
+    <view class="btn-row">
+      <button class="btn-ghost" bindtap="closeForm">取消</button>
+      <button class="btn-primary" loading="{{submitting}}" bindtap="saveAddress">保存</button>
+    </view>
+  </view>
+</view>

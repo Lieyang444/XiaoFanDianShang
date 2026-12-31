@@ -1,0 +1,50 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+target/
+coverage/
+*.tsbuildinfo
+.next/
+
+# 环境与本地配置
+.env
+.env.*
+!.env.example
+
+# 日志与缓存
+*.log
+.cache/
+node_modules/.cache/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Java / Maven（backend）
+backend/target/
+*.class
+*.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+# Vue / Vite（frontend）
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.local
+frontend/*.local.*
+
+# 运行时数据库（由应用启动生成）
+resources/data/*.sqlite
+resources/data/*.sqlite-*
+resources/data/*.sqlite-wal
+resources/data/*.sqlite-shm
+
+# Playwright E2E 产物
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# 开发环境外部邮件目录（验证码邮件模拟收件箱）
+backend/dev-mail/

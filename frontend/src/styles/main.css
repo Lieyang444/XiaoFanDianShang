@@ -1,0 +1,250 @@
+:root {
+  --tb-orange: #ff5000;
+  --tb-orange-dark: #e64600;
+  --tb-orange-light: #fff3ee;
+  --tb-red: #ff0036;
+  --tb-bg: #f5f5f5;
+  --tb-card: #ffffff;
+  --tb-text: #333333;
+  --tb-text-sub: #666666;
+  --tb-text-light: #999999;
+  --tb-border: #eeeeee;
+  --tb-radius: 8px;
+
+  --el-color-primary: #ff5000;
+  --el-color-primary-light-3: #ff7a3d;
+  --el-color-primary-light-5: #ffa06e;
+  --el-color-primary-light-7: #ffc7a6;
+  --el-color-primary-light-8: #ffd9c2;
+  --el-color-primary-light-9: #fff3ee;
+  --el-color-primary-dark-2: #e64600;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  background-color: var(--tb-bg);
+  color: var(--tb-text);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.tb-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+
+.app-footer {
+  text-align: center;
+  color: var(--tb-text-light);
+  font-size: 13px;
+  padding: 20px 16px 28px;
+  border-top: 1px solid var(--tb-border);
+  background: #fff;
+}
+
+.tb-card {
+  background: var(--tb-card);
+  border-radius: var(--tb-radius);
+  border: 1px solid var(--tb-border);
+  padding: 16px;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--tb-text-light);
+}
+
+.tb-price {
+  color: var(--tb-orange);
+  font-weight: 600;
+}
+
+.tb-price__symbol {
+  font-size: 13px;
+  margin-right: 1px;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.auth-page {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0 48px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 32px 32px 24px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+}
+
+.auth-card__title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.auth-card__subtitle {
+  margin: 0 0 22px;
+  color: var(--tb-text-light);
+  font-size: 14px;
+}
+
+.auth-card .el-form-item {
+  margin-bottom: 18px;
+}
+
+.auth-card .el-button {
+  width: 100%;
+}
+
+.auth-card__footer {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--tb-text-light);
+}
+
+.auth-card__footer a {
+  color: var(--tb-orange);
+}
+
+.auth-card__hint {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--tb-orange-light);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--tb-text-sub);
+  line-height: 1.7;
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 24px;
+  height: 56px;
+  background: #fff;
+  border-bottom: 1px solid var(--tb-border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.admin-header__brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.admin-header__logo {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--tb-orange);
+}
+
+.admin-header__sub {
+  font-size: 13px;
+  color: var(--tb-text-light);
+}
+
+.admin-header__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--tb-text-sub);
+}
+
+.mobile-only {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  .app-main {
+    padding: 12px 10px 72px;
+  }
+
+  .app-footer {
+    display: none;
+  }
+
+  .desktop-only {
+    display: none !important;
+  }
+
+  .mobile-only {
+    display: initial !important;
+  }
+
+  .auth-page {
+    padding: 12px 0 32px;
+  }
+
+  .auth-card {
+    padding: 24px 20px 20px;
+    box-shadow: none;
+  }
+}

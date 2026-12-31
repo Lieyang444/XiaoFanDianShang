@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuthResponse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["token", "user"],
+  "properties": {
+    "token": { "type": "string" },
+    "user": { "$ref": "user.schema.json" }
+  }
+}

@@ -1,0 +1,35 @@
+schema: spec-driven
+
+context: |
+  Project: XiaoFanDianShang. A greenfield project initialized with the Harness + OpenSpec + Superpowers methodology.
+  The product scope and application technology stack are intentionally undecided at initialization.
+  Use the first approved change to decide them; never invent business requirements from the project name.
+  All generated files stay inside this repository and follow docs/project-structure.md.
+  Source, tests, app config, and runtime assets belong in src/, tests/, config/, and resources/; these directories hold only placeholders until the user approves a change.
+  Durable engineering rules live in AGENTS.md, harness/, and skills/.
+  All artifacts are written in zh-CN. Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  openspec/specs/ is the single source of truth for shipped behavior after archive.
+  openspec/changes/<change-id>/ is the only implementation plan for an in-flight change; do not create parallel plan files.
+skillsScope: project
+
+rules:
+  proposal:
+    - "用 zh-CN 编写，控制在 1–2 页：写清 Why、What Changes、Capabilities、Impact，并明确列出 Non-Goals。"
+    - "能力名使用持久系统行为的 kebab-case 路径，不把一次性任务名当作能力名。"
+  specs:
+    - "每个 Requirement 至少有一个 WHEN/THEN 的 #### Scenario，场景必须具体且可测试。"
+    - "行为变化写入 specs/<capability>/spec.md；仅无行为变化的文档、工具或重构才声明 skip_specs。"
+  design:
+    - "写清关键技术选择、备选方案与取舍；首次选型必须覆盖语言、框架、存储、测试与构建命令，并说明文件如何按 docs/project-structure.md 落位。"
+    - "任何 TDD 例外或无法自动化的验收方式必须说明理由与替代验证。"
+  tasks:
+    - "使用 - [ ] X.Y 复选框；每项给出可执行的验证方式，测试与实现放在同一分组。"
+    - "任务按依赖排序、粒度可在一次会话内完成，不夹带当前 change 之外的重构或依赖。"
+operations:
+  apply:
+    guidance:
+      - "先读 AGENTS.md、proposal、specs、design 与 tasks；按项目技能执行，每个任务验证通过后再勾选。"
+      - "计划与实际冲突时先更新 OpenSpec 产物并告知用户，不在代码里静默偏离。"
+  archive:
+    guidance:
+      - "归档前运行 npm run check，并逐条核对 Requirement/Scenario 的验证证据；归档后再运行一次 npm run check。"
